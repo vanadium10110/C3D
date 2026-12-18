@@ -225,6 +225,91 @@
           let startupDelayTimerId = null;
           let uvTimerId = null;
 
+          // Web Audio: สังเคราะห์เสียงลมพัดลม BSC (Pink noise + Bandpass/Lowpass + LFO)
+          let audioCtx = null;
+          let fanGain = null;
+          let fanSource = null;
+          let lfoOsc = null;
+          let lfoGain = null;
+
+          function ensureFanAudio() {
+            const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextCtor) return null;
+
+            if (!audioCtx) {
+              audioCtx = new AudioContextCtor();
+
+              const sampleRate = audioCtx.sampleRate;
+              const length = sampleRate * 3;
+              const noiseBuffer = audioCtx.createBuffer(1, length, sampleRate);
+              const data = noiseBuffer.getChannelData(0);
+
+              let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+              for (let i = 0; i < length; i++) {
+                const white = Math.random() * 2 - 1;
+                b0 = 0.99886 * b0 + white * 0.0555179;
+                b1 = 0.99332 * b1 + white * 0.0750759;
+                b2 = 0.96900 * b2 + white * 0.1538520;
+                b3 = 0.86650 * b3 + white * 0.3104856;
+                b4 = 0.55000 * b4 + white * 0.5329522;
+                b5 = -0.7616 * b5 - white * 0.0168980;
+                data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+                b6 = white * 0.115926;
+              }
+
+              fanSource = audioCtx.createBufferSource();
+              fanSource.buffer = noiseBuffer;
+              fanSource.loop = true;
+
+              const bandpass = audioCtx.createBiquadFilter();
+              bandpass.type = 'bandpass';
+              bandpass.frequency.value = 320;
+              bandpass.Q.value = 0.7;
+
+              const lowpass = audioCtx.createBiquadFilter();
+              lowpass.type = 'lowpass';
+              lowpass.frequency.value = 950;
+
+              fanGain = audioCtx.createGain();
+              fanGain.gain.value = 0.0001;
+
+              // ขยับโทนลมเล็กน้อยให้เหมือนการไหลของอากาศจริง
+              lfoOsc = audioCtx.createOscillator();
+              lfoOsc.type = 'sine';
+              lfoOsc.frequency.value = 0.35;
+              lfoGain = audioCtx.createGain();
+              lfoGain.gain.value = 45;
+              lfoOsc.connect(lfoGain);
+              lfoGain.connect(bandpass.frequency);
+
+              fanSource.connect(bandpass);
+              bandpass.connect(lowpass);
+              lowpass.connect(fanGain);
+              fanGain.connect(audioCtx.destination);
+
+              fanSource.start();
+              lfoOsc.start();
+            }
+
+            if (audioCtx.state === 'suspended') {
+              audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+          }
+
+          function setFanAudio(on) {
+            const ctx = ensureFanAudio();
+            if (!ctx || !fanGain) return;
+            const now = ctx.currentTime;
+            fanGain.gain.cancelScheduledValues(now);
+            fanGain.gain.setValueAtTime(Math.max(0.0001, fanGain.gain.value), now);
+            if (on) {
+              fanGain.gain.exponentialRampToValueAtTime(0.22, now + 1.4);
+            } else {
+              fanGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+            }
+          }
+
           function clearStartupDelayTimer() {
             if (startupDelayTimerId) {
               clearTimeout(startupDelayTimerId);
@@ -257,6 +342,7 @@
           function setFanVisual(on) {
             if (airflowGroup) airflowGroup.setAttribute('visible', on);
             if (btnFan) btnFan.setAttribute('color', on ? '#03A9F4' : '#ECEFF1');
+            setFanAudio(on);
           }
 
           function setUvVisual(on) {
@@ -327,6 +413,7 @@
 
           if (btnFan) {
             btnFan.addEventListener('click', function () {
+              ensureFanAudio();
               if (!fanOn) {
                 uv30MinDone = false;
                 startupStabilized = false;
@@ -367,6 +454,7 @@
 
           if (btnSash) {
             btnSash.addEventListener('click', function () {
+              ensureFanAudio();
               if (!sashOpen) {
                 if (!fanOn) {
                   updateStatus('OPEN STEP 1:\nTurn ON FAN\nbefore SASH!', '#FFEB3B');
@@ -395,6 +483,7 @@
 
           if (btnLed) {
             btnLed.addEventListener('click', function () {
+              ensureFanAudio();
               if (!ledOn) {
                 if (!fanOn || !sashOpen) {
                   updateStatus('OPEN ORDER:\n1.FAN ON -> 2.SASH UP\n-> 3.LED ON', '#FFEB3B');
@@ -429,6 +518,7 @@
 
           if (btnUv) {
             btnUv.addEventListener('click', function () {
+              ensureFanAudio();
               if (!uvOn) {
                 if (sashOpen) {
                   updateStatus('SHUTDOWN STEP 1:\nClose SASH\nbefore UV!', '#FFEB3B');
@@ -466,6 +556,7 @@
 
           if (btnComplete30m) {
             btnComplete30m.addEventListener('click', function () {
+              ensureFanAudio();
               if (!uvOn) {
                 updateStatus('Turn ON UV first\n(Shutdown Step 3)', '#FFEB3B');
                 return;
@@ -477,7 +568,8 @@
             });
           }
 
-          setFanVisual(false);
+          if (airflowGroup) airflowGroup.setAttribute('visible', false);
+          if (btnFan) btnFan.setAttribute('color', '#ECEFF1');
           setSashVisual(false);
           setLedVisual(false);
           setUvVisual(false);
