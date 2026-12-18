@@ -51,9 +51,11 @@
 
       AFRAME.registerComponent('finger-poke-collider', {
         schema: {
-          radius: { type: 'number', default: 0.032 },
-          depthPad: { type: 'number', default: 0.035 },
-          cooldown: { type: 'number', default: 650 }
+          hitRadius: { type: 'number', default: 0.004 },
+          frontTolerance: { type: 'number', default: 0.005 },
+          backTolerance: { type: 'number', default: -0.006 },
+          dwellMs: { type: 'number', default: 320 },
+          cooldown: { type: 'number', default: 1200 }
         },
         init: function () {
           this.handEls = [
@@ -61,11 +63,17 @@
             document.querySelector('#right-hand')
           ];
           this.lastTouchTime = 0;
+          this.enterTime = 0;
           this.wasInside = false;
+          this.firedThisTouch = false;
 
           this.fingerPos = new THREE.Vector3();
+          this.btnCenter = new THREE.Vector3();
+          this.btnNormal = new THREE.Vector3();
+          this.delta = new THREE.Vector3();
+          this.btnQuat = new THREE.Quaternion();
           this.btnScale = new THREE.Vector3();
-          this.localFingerPos = new THREE.Vector3();
+          this.box = new THREE.Box3();
         },
         findIndexTipPosition: function (handEl, outVec) {
           if (!handEl || !handEl.getAttribute('visible')) return false;
@@ -84,42 +92,59 @@
           const parent = this.el.parentElement;
           if (parent && parent.getAttribute('visible') === false) return;
 
+          this.box.setFromObject(this.el.object3D);
+          if (this.box.isEmpty()) return;
+          this.box.getCenter(this.btnCenter);
+
           const geo = this.el.getAttribute('geometry') || {};
-          const w = (geo.width || 0.09) * 0.5;
-          const h = (geo.height || 0.052) * 0.5;
-          const d = (geo.depth || 0.015) * 0.5;
-
           this.el.object3D.getWorldScale(this.btnScale);
-          const halfX = w * this.btnScale.x + this.data.radius * 0.35;
-          const halfY = h * this.btnScale.y + this.data.radius * 0.35;
-          const halfZ = d * this.btnScale.z + this.data.depthPad;
+          const halfW = ((geo.width || 0.09) * 0.5) * this.btnScale.x * 0.65;
+          const halfH = ((geo.height || 0.052) * 0.5) * this.btnScale.y * 0.65;
 
-          let touched = false;
+          this.el.object3D.getWorldQuaternion(this.btnQuat);
+          this.btnNormal.set(0, 0, 1).applyQuaternion(this.btnQuat).normalize();
+
+          let inside = false;
           for (let i = 0; i < this.handEls.length; i++) {
             if (!this.findIndexTipPosition(this.handEls[i], this.fingerPos)) continue;
 
-            this.localFingerPos.copy(this.fingerPos);
-            this.el.object3D.worldToLocal(this.localFingerPos);
+            this.delta.subVectors(this.fingerPos, this.btnCenter);
+            const signedDepth = this.delta.dot(this.btnNormal);
 
-            const lx = Math.abs(this.localFingerPos.x) * this.btnScale.x;
-            const ly = Math.abs(this.localFingerPos.y) * this.btnScale.y;
-            const lz = Math.abs(this.localFingerPos.z) * this.btnScale.z;
+            if (signedDepth > this.data.frontTolerance || signedDepth < this.data.backTolerance) continue;
 
-            if (lx <= halfX && ly <= halfY && lz <= halfZ) {
-              touched = true;
+            const planarDistSq = Math.max(0, this.delta.lengthSq() - signedDepth * signedDepth);
+            const maxPlanar = Math.min(halfW, halfH) + this.data.hitRadius;
+
+            if (planarDistSq <= maxPlanar * maxPlanar) {
+              inside = true;
               break;
             }
           }
 
-          if (touched && !this.wasInside && time - this.lastTouchTime > this.data.cooldown) {
-            this.lastTouchTime = time;
-            this.el.emit('click');
-            this.el.setAttribute(
-              'animation__poke',
-              'property: scale; from: 1.12 1.12 1.12; to: 1 1 1; dur: 150; easing: easeOutQuad'
-            );
+          if (inside) {
+            if (!this.wasInside) {
+              this.enterTime = time;
+              this.firedThisTouch = false;
+            }
+            if (
+              !this.firedThisTouch &&
+              time - this.enterTime >= this.data.dwellMs &&
+              time - this.lastTouchTime >= this.data.cooldown
+            ) {
+              this.firedThisTouch = true;
+              this.lastTouchTime = time;
+              this.el.emit('click');
+              this.el.setAttribute(
+                'animation__poke',
+                'property: scale; from: 1.1 1.1 1.1; to: 1 1 1; dur: 140; easing: easeOutQuad'
+              );
+            }
+          } else {
+            this.firedThisTouch = false;
           }
-          this.wasInside = touched;
+
+          this.wasInside = inside;
         }
       });
 
