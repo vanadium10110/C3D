@@ -548,7 +548,7 @@ Lesson1.html
 
   <body>
 
-    <a-scene cursor="rayOrigin: mouse" raycaster="objects: .clickable">
+    <a-scene cursor="rayOrigin: mouse" raycaster="objects: .clickable" webxr="optionalFeatures: hand-tracking">
 
       <a-sky color="#E8EEF2"></a-sky>
 
@@ -565,6 +565,10 @@ Lesson1.html
       <a-entity laser-controls="hand: right" raycaster="objects: .clickable"></a-entity>
 
       <a-entity laser-controls="hand: left" raycaster="objects: .clickable"></a-entity>
+
+      <!-- Hand Tracking: articulated hands for bare-hand input -->
+      <a-entity id="left-hand" hand-tracking-controls="hand: left; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
+      <a-entity id="right-hand" hand-tracking-controls="hand: right; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
 
       <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
 
