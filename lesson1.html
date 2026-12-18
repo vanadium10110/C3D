@@ -1,793 +1,529 @@
-Lesson1.html
-
 <!DOCTYPE html>
-
 <html lang="th">
-
   <head>
-
     <meta charset="utf-8" />
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
     <title>Thermo 1300 Series A2 - Lesson 1: Startup & Shutdown Sequence</title>
-
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-
     <script>
+      AFRAME.registerComponent('xr-input-switcher', {
+        init: function () {
+          const sceneEl = this.el.sceneEl;
+          const leftLaser = this.el.querySelector('#left-laser');
+          const rightLaser = this.el.querySelector('#right-laser');
+          const leftHand = this.el.querySelector('#left-hand');
+          const rightHand = this.el.querySelector('#right-hand');
+          const handRay = this.el.querySelector('#hand-ray');
+
+          function setHandMode(isHand) {
+            if (leftLaser) {
+              leftLaser.setAttribute('visible', !isHand);
+              const rc = leftLaser.components.raycaster;
+              if (rc) rc.data.enabled = !isHand;
+            }
+            if (rightLaser) {
+              rightLaser.setAttribute('visible', !isHand);
+              const rc = rightLaser.components.raycaster;
+              if (rc) rc.data.enabled = !isHand;
+            }
+            if (handRay) {
+              handRay.setAttribute('visible', isHand);
+              const rc = handRay.components.raycaster;
+              if (rc) rc.data.enabled = isHand;
+            }
+          }
+
+          if (leftHand) {
+            leftHand.addEventListener('hand-tracking-extras-ready', () => setHandMode(true));
+            leftHand.addEventListener('model-loaded', () => setHandMode(true));
+          }
+          if (rightHand) {
+            rightHand.addEventListener('hand-tracking-extras-ready', () => setHandMode(true));
+            rightHand.addEventListener('model-loaded', () => setHandMode(true));
+          }
+          if (leftLaser) {
+            leftLaser.addEventListener('controllerconnected', () => setHandMode(false));
+          }
+          if (rightLaser) {
+            rightLaser.addEventListener('controllerconnected', () => setHandMode(false));
+          }
+
+          sceneEl.addEventListener('enter-vr', () => {
+            const session = sceneEl.xrSession;
+            if (!session) return;
+            const hasHand = Array.from(session.inputSources || []).some((s) => s.hand);
+            setHandMode(hasHand);
+
+            session.addEventListener('inputsourceschange', (e) => {
+              const anyHand = Array.from(e.session.inputSources || []).some((s) => s.hand);
+              const anyGamepad = Array.from(e.session.inputSources || []).some((s) => s.gamepad);
+              if (anyGamepad && !anyHand) setHandMode(false);
+              else if (anyHand) setHandMode(true);
+            });
+          });
+
+          // รองรับการจีบนิ้ว (selectstart) บนมือเปล่าให้ยิง click ไปยังเป้าที่ raycaster ชี้อยู่
+          sceneEl.addEventListener('selectstart', function () {
+            if (!handRay || !handRay.getAttribute('visible')) return;
+            const rc = handRay.components.raycaster;
+            if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
+              rc.intersectedEls[0].emit('click');
+            }
+          });
+        }
+      });
 
       AFRAME.registerComponent('bsc-lesson1-controller', {
-
         init: function () {
-
           const ledLight = document.querySelector('#bsc-led-light');
-
           const uvLight = document.querySelector('#bsc-uv-light');
-
           const sashGlass = document.querySelector('#bsc-sash-glass');
-
           const sashHandleL = document.querySelector('#sash-handle-l');
-
           const sashHandleR = document.querySelector('#sash-handle-r');
-
           const airflowGroup = document.querySelector('#airflow-arrows');
-
           const statusText = document.querySelector('#bsc-status-text');
-
           const readyLed = document.querySelector('#ready-led');
 
           const bannerBoard = document.querySelector('#uv-30min-banner');
-
           const bannerText = document.querySelector('#uv-30min-text');
-
           const btnComplete30m = document.querySelector('#btn-30min-done');
 
           const btnLed = document.querySelector('#btn-led');
-
           const btnUv = document.querySelector('#btn-uv');
-
           const btnFan = document.querySelector('#btn-fan');
-
           const btnSash = document.querySelector('#btn-sash');
 
           let fanOn = false;
-
           let sashOpen = false;
-
           let ledOn = false;
-
           let uvOn = false;
-
           let startupStabilized = false;
-
           let uv30MinDone = false;
-
           let startupDelayTimerId = null;
-
           let uvTimerId = null;
 
           function clearStartupDelayTimer() {
-
             if (startupDelayTimerId) {
-
               clearTimeout(startupDelayTimerId);
-
               startupDelayTimerId = null;
-
             }
-
           }
 
           function setSashVisual(open) {
-
             if (!sashGlass || !sashHandleL || !sashHandleR || !btnSash) return;
-
             if (open) {
-
               sashGlass.setAttribute('animation__pos', 'property: position; to: 0 1.48 0.37; dur: 600; easing: easeInOutQuad');
-
               sashGlass.setAttribute('animation__h', 'property: height; to: 0.64; dur: 600; easing: easeInOutQuad');
-
               sashHandleL.setAttribute('animation__hpl', 'property: position; to: -0.35 1.18 0.40; dur: 600; easing: easeInOutQuad');
-
               sashHandleR.setAttribute('animation__hpr', 'property: position; to: 0.35 1.18 0.40; dur: 600; easing: easeInOutQuad');
-
               btnSash.setAttribute('color', '#FF9800');
-
             } else {
-
               sashGlass.setAttribute('animation__pos', 'property: position; to: 0 1.34 0.37; dur: 600; easing: easeInOutQuad');
-
               sashGlass.setAttribute('animation__h', 'property: height; to: 0.92; dur: 600; easing: easeInOutQuad');
-
               sashHandleL.setAttribute('animation__hpl', 'property: position; to: -0.35 0.91 0.40; dur: 600; easing: easeInOutQuad');
-
               sashHandleR.setAttribute('animation__hpr', 'property: position; to: 0.35 0.91 0.40; dur: 600; easing: easeInOutQuad');
-
               btnSash.setAttribute('color', '#ECEFF1');
-
             }
-
           }
 
           function setLedVisual(on) {
-
             if (ledLight) ledLight.setAttribute('light', 'intensity', on ? 0.35 : 0);
-
             if (btnLed) btnLed.setAttribute('color', on ? '#4CAF50' : '#ECEFF1');
-
           }
 
           function setFanVisual(on) {
-
             if (airflowGroup) airflowGroup.setAttribute('visible', on);
-
             if (btnFan) btnFan.setAttribute('color', on ? '#03A9F4' : '#ECEFF1');
-
           }
 
           function setUvVisual(on) {
-
             if (uvLight) {
-
               uvLight.setAttribute('visible', on);
-
               uvLight.setAttribute('light', 'intensity', on ? 0.85 : 0);
-
             }
-
             if (btnUv) btnUv.setAttribute('color', on ? '#9C27B0' : '#ECEFF1');
-
           }
 
           function updateStatus(overrideMsg, overrideColor) {
-
             if (readyLed) {
-
               if (fanOn && sashOpen && ledOn && !startupStabilized && !uvOn) {
-
                 readyLed.setAttribute('color', '#FFB300');
-
               } else if (fanOn && sashOpen && ledOn && startupStabilized && !uvOn) {
-
                 readyLed.setAttribute('color', '#00E676');
-
               } else if (uvOn) {
-
                 readyLed.setAttribute('color', '#E040FB');
-
               } else {
-
                 readyLed.setAttribute('color', '#F44336');
-
               }
-
             }
 
             if (!statusText) return;
 
             if (overrideMsg) {
-
               statusText.setAttribute('value', overrideMsg);
-
               statusText.setAttribute('color', overrideColor || '#FFEB3B');
-
               return;
-
             }
 
             if (uvOn && !uv30MinDone) {
-
               statusText.setAttribute('value', 'SHUTDOWN STEP 3:\nUV RUNNING\nWAIT 30 MIN...');
-
               statusText.setAttribute('color', '#EA80FC');
-
               return;
-
             }
 
             if (uvOn && uv30MinDone) {
-
               statusText.setAttribute('value', '30 MIN COMPLETE!\nNOW TURN OFF\nFAN (STEP 4)');
-
               statusText.setAttribute('color', '#69F0AE');
-
               return;
-
             }
 
             statusText.setAttribute(
-
               'value',
-
               `FAN:${fanOn ? 'ON' : 'OFF'} SASH:${sashOpen ? 'UP' : 'DN'}\nLED:${ledOn ? 'ON' : 'OFF'} UV:${uvOn ? 'ON' : 'OFF'}`
-
             );
-
             statusText.setAttribute('color', '#80D8FF');
-
           }
 
           function show30MinBanner(done) {
-
             if (!bannerBoard || !bannerText) return;
-
             bannerBoard.setAttribute('visible', true);
-
             if (!done) {
-
               bannerText.setAttribute(
-
                 'value',
-
                 'UV STERILIZATION IN PROGRESS (30 MIN)\nClick "30 MIN DONE" sign to simulate elapsed time before FAN OFF'
-
               );
-
               bannerText.setAttribute('color', '#FFF59D');
-
             } else {
-
               bannerText.setAttribute(
-
                 'value',
-
                 '30 MIN ELAPSED - UV COMPLETE\nPress FAN button to turn OFF blower (Shutdown Step 4)'
-
               );
-
               bannerText.setAttribute('color', '#69F0AE');
-
             }
-
           }
 
           if (btnFan) {
-
             btnFan.addEventListener('click', function () {
-
               if (!fanOn) {
-
                 uv30MinDone = false;
-
                 startupStabilized = false;
-
                 clearStartupDelayTimer();
-
                 if (bannerBoard) bannerBoard.setAttribute('visible', false);
-
                 fanOn = true;
-
                 setFanVisual(true);
-
                 updateStatus('OPEN STEP 1: FAN ON\nNext (2): Raise SASH', '#80D8FF');
-
               } else {
-
                 if (sashOpen) {
-
                   updateStatus('SHUTDOWN:\nClose SASH first\n(Step 1)', '#FFEB3B');
-
                   return;
-
                 }
-
                 if (ledOn) {
-
                   updateStatus('SHUTDOWN:\nTurn OFF LED first\n(Step 2)', '#FFEB3B');
-
                   return;
-
                 }
-
                 if (!uvOn) {
-
                   updateStatus('SHUTDOWN:\nTurn ON UV first\n(Step 3)', '#FFEB3B');
-
                   return;
-
                 }
-
                 if (!uv30MinDone) {
-
                   updateStatus('WAIT 30 MIN UV!\nClick 30M DONE sign\nbefore FAN OFF', '#FFEB3B');
-
                   return;
-
                 }
 
                 uvOn = false;
-
                 setUvVisual(false);
-
                 fanOn = false;
-
                 startupStabilized = false;
-
                 clearStartupDelayTimer();
-
                 setFanVisual(false);
-
                 if (bannerBoard) bannerBoard.setAttribute('visible', false);
-
                 updateStatus('SHUTDOWN COMPLETE\nCabinet is OFF', '#69F0AE');
-
               }
-
             });
-
           }
 
           if (btnSash) {
-
             btnSash.addEventListener('click', function () {
-
               if (!sashOpen) {
-
                 if (!fanOn) {
-
                   updateStatus('OPEN STEP 1:\nTurn ON FAN\nbefore SASH!', '#FFEB3B');
-
                   return;
-
                 }
-
                 if (uvOn) {
-
                   updateStatus('WARNING:\nTurn OFF UV\nbefore opening SASH!', '#FFEB3B');
-
                   return;
-
                 }
-
                 sashOpen = true;
-
                 setSashVisual(true);
-
                 updateStatus('OPEN STEP 2: SASH UP\nNext (3): Turn ON LED', '#80D8FF');
-
               } else {
-
                 if (uvOn) {
-
                   updateStatus('WARNING:\nTurn OFF UV\nbefore moving SASH!', '#FFEB3B');
-
                   return;
-
                 }
-
                 clearStartupDelayTimer();
-
                 startupStabilized = false;
-
                 sashOpen = false;
-
                 setSashVisual(false);
-
                 updateStatus('SHUTDOWN STEP 1:\nSASH CLOSED\nNext (2): LED OFF', '#80D8FF');
-
               }
-
             });
-
           }
 
           if (btnLed) {
-
             btnLed.addEventListener('click', function () {
-
               if (!ledOn) {
-
                 if (!fanOn || !sashOpen) {
-
                   updateStatus('OPEN ORDER:\n1.FAN ON -> 2.SASH UP\n-> 3.LED ON', '#FFEB3B');
-
                   return;
-
                 }
-
                 ledOn = true;
-
                 startupStabilized = false;
-
                 setLedVisual(true);
-
                 updateStatus('ALL ON: WAIT\nSTABILIZING...\nBEFORE READY', '#FFB300');
 
                 clearStartupDelayTimer();
-
                 startupDelayTimerId = setTimeout(function () {
-
                   startupDelayTimerId = null;
-
                   if (fanOn && sashOpen && ledOn && !uvOn) {
-
                     startupStabilized = true;
-
                     updateStatus('READY TO WORK!', '#69F0AE');
-
                   }
-
                 }, 5000);
-
               } else {
-
                 if (sashOpen) {
-
                   updateStatus('SHUTDOWN STEP 1:\nClose SASH before\nturning OFF LED!', '#FFEB3B');
-
                   return;
-
                 }
-
                 clearStartupDelayTimer();
-
                 startupStabilized = false;
-
                 ledOn = false;
-
                 setLedVisual(false);
-
                 updateStatus('SHUTDOWN STEP 2:\nLED OFF\nNext (3): UV ON', '#80D8FF');
-
               }
-
             });
-
           }
 
           if (btnUv) {
-
             btnUv.addEventListener('click', function () {
-
               if (!uvOn) {
-
                 if (sashOpen) {
-
                   updateStatus('SHUTDOWN STEP 1:\nClose SASH\nbefore UV!', '#FFEB3B');
-
                   return;
-
                 }
-
                 if (ledOn) {
-
                   updateStatus('SHUTDOWN STEP 2:\nTurn OFF LED\nbefore UV!', '#FFEB3B');
-
                   return;
-
                 }
 
                 uvOn = true;
-
                 uv30MinDone = false;
-
                 setUvVisual(true);
-
                 show30MinBanner(false);
-
                 updateStatus();
 
                 if (uvTimerId) clearTimeout(uvTimerId);
-
                 uvTimerId = setTimeout(function () {
-
                   if (uvOn && !uv30MinDone) {
-
                     uv30MinDone = true;
-
                     show30MinBanner(true);
-
                     updateStatus();
-
                   }
-
                 }, 8000);
-
               } else {
-
                 uvOn = false;
-
                 uv30MinDone = false;
-
                 if (uvTimerId) clearTimeout(uvTimerId);
-
                 setUvVisual(false);
-
                 if (bannerBoard) bannerBoard.setAttribute('visible', false);
-
                 updateStatus('UV TURNED OFF', '#80D8FF');
-
               }
-
             });
-
           }
 
           if (btnComplete30m) {
-
             btnComplete30m.addEventListener('click', function () {
-
               if (!uvOn) {
-
                 updateStatus('Turn ON UV first\n(Shutdown Step 3)', '#FFEB3B');
-
                 return;
-
               }
-
               uv30MinDone = true;
-
               if (uvTimerId) clearTimeout(uvTimerId);
-
               show30MinBanner(true);
-
               updateStatus();
-
             });
-
           }
 
           setFanVisual(false);
-
           setSashVisual(false);
-
           setLedVisual(false);
-
           setUvVisual(false);
-
           updateStatus('START STEP 1:\nClick FAN to open\n(1.FAN 2.SASH 3.LED)', '#80D8FF');
-
         }
-
       });
-
     </script>
-
   </head>
-
   <body>
-
-    <a-scene cursor="rayOrigin: mouse" raycaster="objects: .clickable" webxr="optionalFeatures: hand-tracking">
-
+    <a-scene
+      cursor="rayOrigin: mouse"
+      raycaster="objects: .clickable"
+      webxr="requiredFeatures: local-floor; optionalFeatures: hand-tracking, bounded-floor"
+    >
       <a-sky color="#E8EEF2"></a-sky>
 
       <a-light type="ambient" intensity="0.35" color="#FFFFFF"></a-light>
-
       <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
 
-      <a-entity id="rig" position="0 0 0.3">
+      <a-entity id="rig" xr-input-switcher position="0 0 0.55">
+        <a-camera position="0 1.72 0">
+          <!-- ตัวชี้สำรองสำหรับโหมด Hand Tracking (จีบนิ้วเพื่อกด) -->
+          <a-entity
+            id="hand-ray"
+            visible="false"
+            raycaster="objects: .clickable; showLine: true; far: 6; lineColor: #00E676; lineOpacity: 0.85"
+            position="0 -0.04 0"
+          ></a-entity>
+        </a-camera>
 
-        <a-camera position="0 1.8 0"></a-camera>
+        <a-entity
+          id="left-laser"
+          laser-controls="hand: left"
+          raycaster="objects: .clickable; showLine: true; far: 8"
+        ></a-entity>
+        <a-entity
+          id="right-laser"
+          laser-controls="hand: right"
+          raycaster="objects: .clickable; showLine: true; far: 8"
+        ></a-entity>
 
+        <!-- Hand Tracking: articulated hands for bare-hand input -->
+        <a-entity id="left-hand" hand-tracking-controls="hand: left; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
+        <a-entity id="right-hand" hand-tracking-controls="hand: right; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
       </a-entity>
-
-      <a-entity laser-controls="hand: right" raycaster="objects: .clickable"></a-entity>
-
-      <a-entity laser-controls="hand: left" raycaster="objects: .clickable"></a-entity>
-
-      <!-- Hand Tracking: articulated hands for bare-hand input -->
-      <a-entity id="left-hand" hand-tracking-controls="hand: left; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
-      <a-entity id="right-hand" hand-tracking-controls="hand: right; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
 
       <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
 
-      <a-entity id="bsc-unit" bsc-lesson1-controller position="0 -0.5 -1.5">
-
+      <a-entity id="bsc-unit" bsc-lesson1-controller position="0 0 -1.5">
         <!-- ขาตั้งโครงเหล็กสีขาว 4 ขา -->
-
         <a-box position="-1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
-
         <a-box position="1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
-
         <a-box position="-1.20 0.41 -0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
-
         <a-box position="1.20 0.41 -0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
-
         <a-box position="-1.20 0.32 0" width="0.045" height="0.05" depth="0.66" color="#ECEFF1"></a-box>
-
         <a-box position="1.20 0.32 0" width="0.045" height="0.05" depth="0.66" color="#ECEFF1"></a-box>
-
         <a-box position="-1.20 0.72 0" width="0.045" height="0.05" depth="0.66" color="#ECEFF1"></a-box>
-
         <a-box position="1.20 0.72 0" width="0.045" height="0.05" depth="0.66" color="#ECEFF1"></a-box>
-
         <a-box position="0 0.32 -0.33" width="2.40" height="0.06" depth="0.045" color="#E0E5E8"></a-box>
 
         <!-- พื้นโต๊ะทำงานสเตนเลส -->
-
         <a-box position="0 0.85 0" width="2.54" height="0.06" depth="0.80" color="#546E7A" material="metalness: 0.35; roughness: 0.45;"></a-box>
-
         <a-box position="0 0.882 0.33" width="2.42" height="0.01" depth="0.08" color="#37474F"></a-box>
-
         <a-box position="0 0.882 -0.32" width="2.42" height="0.01" depth="0.06" color="#37474F"></a-box>
 
         <!-- ผนังด้านหลังและด้านข้าง -->
-
         <a-box position="0 1.34 -0.38" width="2.54" height="0.92" depth="0.04" color="#B3E5FC"></a-box>
-
         <a-box position="-1.25 1.34 0" width="0.04" height="0.92" depth="0.80" color="#81D4FA"></a-box>
-
         <a-box position="1.25 1.34 0" width="0.04" height="0.92" depth="0.80" color="#81D4FA"></a-box>
-
         <a-box position="-1.275 1.60 0" width="0.015" height="1.44" depth="0.80" color="#F5F7F8"></a-box>
-
         <a-box position="1.275 1.60 0" width="0.015" height="1.44" depth="0.80" color="#F5F7F8"></a-box>
 
         <!-- ขอบสีฟ้าด้านหน้าซ้าย-ขวา -->
-
         <a-box position="-1.25 1.34 0.395" width="0.055" height="0.94" depth="0.04" color="#2196F3"></a-box>
-
         <a-box position="1.25 1.34 0.395" width="0.055" height="0.94" depth="0.04" color="#2196F3"></a-box>
 
         <!-- เต้ารับปลั๊กไฟ -->
-
         <a-box position="-0.75 1.08 -0.355" width="0.18" height="0.10" depth="0.025" color="#263238"></a-box>
-
         <a-box position="0.75 1.08 -0.355" width="0.18" height="0.10" depth="0.025" color="#263238"></a-box>
 
         <!-- ส่วนหัวตู้ด้านบน + โลโก้ -->
-
         <a-box position="0 2.26 0" width="2.54" height="0.62" depth="0.80" color="#F2F4F5"></a-box>
-
         <a-box position="0 1.94 0.405" width="2.54" height="0.03" depth="0.02" color="#2196F3"></a-box>
-
         <a-text value="thermo" position="-0.31 2.40 0.405" width="2.2" color="#D32F2F"></a-text>
-
         <a-text value="scientific" position="0.01 2.40 0.405" width="2.2" color="#455A64"></a-text>
-
         <a-text value="1300 SERIES A2" position="0.72 2.02 0.405" width="1.2" color="#1976D2"></a-text>
 
         <!-- ป้ายแจ้งเตือนจำลองครบ 30 นาที ตอนเปิด UV -->
-
         <a-entity id="uv-30min-banner" visible="false" position="0 2.74 0.15">
-
           <a-box width="2.10" height="0.34" depth="0.04" color="#1A237E"></a-box>
-
           <a-text
-
             id="uv-30min-text"
-
             value="UV STERILIZATION IN PROGRESS (30 MIN)"
-
             position="-0.98 0.04 0.025"
-
             width="1.92"
-
             wrap-count="64"
-
             color="#FFF59D"
-
           ></a-text>
-
           <a-box
-
             id="btn-30min-done"
-
             class="clickable"
-
             position="0.74 -0.09 0.03"
-
             width="0.52"
-
             height="0.09"
-
             depth="0.02"
-
             color="#009688"
-
           ></a-box>
-
           <a-text value="30 MIN DONE" position="0.53 -0.09 0.042" width="0.95" color="#FFFFFF"></a-text>
-
         </a-entity>
 
         <!-- แผงควบคุมเอียงด้านหน้า -->
-
         <a-entity position="0 1.83 0.44" rotation="10 0 0">
-
           <a-box position="0 0 0" width="2.54" height="0.22" depth="0.12" color="#ECEFF1"></a-box>
-
           <a-plane position="0.58 0 0.062" width="1.18" height="0.16" color="#1976D2"></a-plane>
 
           <a-plane position="0.30 0 0.064" width="0.54" height="0.13" color="#102027"></a-plane>
-
           <a-sphere id="ready-led" position="0.075 0.038 0.068" radius="0.014" color="#F44336"></a-sphere>
-
           <a-text
-
             id="bsc-status-text"
-
             value="START STEP 1:\nClick FAN to open"
-
             position="0.105 0 0.067"
-
             width="0.46"
-
             wrap-count="24"
-
             line-height="52"
-
             color="#80D8FF"
-
           ></a-text>
 
           <a-box id="btn-led" class="clickable" position="0.68 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
-
           <a-text value="LED" position="0.648 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
 
           <a-box id="btn-uv" class="clickable" position="0.80 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
-
           <a-text value="UV" position="0.775 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
 
           <a-box id="btn-fan" class="clickable" position="0.92 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
-
           <a-text value="FAN" position="0.888 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
 
           <a-box id="btn-sash" class="clickable" position="1.04 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
-
           <a-text value="SASH" position="0.998 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
-
         </a-entity>
 
         <!-- ไฟ LED และไฟ UV -->
-
         <a-entity id="bsc-led-light" light="type: point; intensity: 0; distance: 4.0; color: #E1F5FE" position="0 1.72 0"></a-entity>
-
         <a-entity id="bsc-uv-light" visible="false" light="type: point; intensity: 0; distance: 4.0; color: #E040FB" position="0 1.72 0"></a-entity>
 
         <!-- กระจกบานหน้า -->
-
         <a-entity id="bsc-sash-group">
-
           <a-box
-
             id="bsc-sash-glass"
-
             position="0 1.34 0.37"
-
             width="2.44"
-
             height="0.92"
-
             depth="0.015"
-
             color="#B3E5FC"
-
             material="opacity: 0.28; transparent: true;"
-
           ></a-box>
-
           <a-box id="sash-handle-l" position="-0.35 0.91 0.40" width="0.22" height="0.025" depth="0.04" color="#B0BEC5"></a-box>
-
           <a-box id="sash-handle-r" position="0.35 0.91 0.40" width="0.22" height="0.025" depth="0.04" color="#B0BEC5"></a-box>
-
         </a-entity>
 
         <!-- ลูกศรจำลองทิศทางลม Downflow -->
-
         <a-entity id="airflow-arrows" visible="false">
-
           <a-cone position="-0.70 1.45 0" rotation="180 0 0" radius-bottom="0.04" height="0.12" color="#0288D1"
-
                   animation="property: position; from: -0.70 1.68 0; to: -0.70 0.98 0; dur: 1500; loop: true"></a-cone>
-
           <a-cone position="0 1.45 0" rotation="180 0 0" radius-bottom="0.04" height="0.12" color="#0288D1"
-
                   animation="property: position; from: 0 1.68 0; to: 0 0.98 0; dur: 1500; loop: true; delay: 300"></a-cone>
-
           <a-cone position="0.70 1.45 0" rotation="180 0 0" radius-bottom="0.04" height="0.12" color="#0288D1"
-
                   animation="property: position; from: 0.70 1.68 0; to: 0.70 0.98 0; dur: 1500; loop: true; delay: 600"></a-cone>
-
         </a-entity>
-
       </a-entity>
-
     </a-scene>
-
   </body>
-
 </html>
-
-Displaying Lesson1.html.
