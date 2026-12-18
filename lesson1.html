@@ -13,60 +13,122 @@
           const rightLaser = this.el.querySelector('#right-laser');
           const leftHand = this.el.querySelector('#left-hand');
           const rightHand = this.el.querySelector('#right-hand');
-          const handRay = this.el.querySelector('#hand-ray');
 
-          function setRayEnabled(el, enabled) {
-            if (!el) return;
-            el.setAttribute('visible', enabled);
-            el.setAttribute('raycaster', 'enabled', enabled);
-          }
-
-          function setHandMode(isHand) {
-            setRayEnabled(leftLaser, !isHand);
-            setRayEnabled(rightLaser, !isHand);
-            setRayEnabled(handRay, isHand);
-          }
-
-          function triggerCurrentHit() {
-            if (!handRay || !handRay.getAttribute('visible')) return;
-            const rc = handRay.components && handRay.components.raycaster;
-            if (!rc) return;
-            const targets = rc.intersectedEls || [];
-            for (let i = 0; i < targets.length; i++) {
-              if (targets[i].classList && targets[i].classList.contains('clickable')) {
-                targets[i].emit('click');
-                return;
-              }
-            }
+          function setLaserEnabled(enabled) {
+            [leftLaser, rightLaser].forEach((el) => {
+              if (!el) return;
+              el.setAttribute('visible', enabled);
+              el.setAttribute('raycaster', 'enabled', enabled);
+            });
           }
 
           [leftHand, rightHand].forEach((handEl) => {
             if (!handEl) return;
-            handEl.addEventListener('hand-tracking-extras-ready', () => setHandMode(true));
-            handEl.addEventListener('model-loaded', () => setHandMode(true));
-            handEl.addEventListener('pinchstarted', triggerCurrentHit);
+            handEl.addEventListener('hand-tracking-extras-ready', () => setLaserEnabled(false));
+            handEl.addEventListener('model-loaded', () => setLaserEnabled(false));
           });
 
           [leftLaser, rightLaser].forEach((laserEl) => {
             if (!laserEl) return;
-            laserEl.addEventListener('controllerconnected', () => setHandMode(false));
+            laserEl.addEventListener('controllerconnected', () => setLaserEnabled(true));
           });
 
           sceneEl.addEventListener('enter-vr', () => {
             const session = sceneEl.xrSession;
             if (!session) return;
-            const hasHand = Array.from(session.inputSources || []).some((s) => s.hand);
-            setHandMode(hasHand);
-
-            session.addEventListener('inputsourceschange', (e) => {
-              const anyHand = Array.from(e.session.inputSources || []).some((s) => s.hand);
-              const anyGamepad = Array.from(e.session.inputSources || []).some((s) => s.gamepad);
-              if (anyGamepad && !anyHand) setHandMode(false);
-              else if (anyHand) setHandMode(true);
-            });
+            const updateMode = (sources) => {
+              const list = Array.from(sources || []);
+              const anyHand = list.some((s) => s.hand);
+              const anyGamepad = list.some((s) => s.gamepad);
+              if (anyGamepad && !anyHand) setLaserEnabled(true);
+              else if (anyHand) setLaserEnabled(false);
+            };
+            updateMode(session.inputSources);
+            session.addEventListener('inputsourceschange', (e) => updateMode(e.session.inputSources));
           });
+        }
+      });
 
-          sceneEl.addEventListener('selectstart', triggerCurrentHit);
+      AFRAME.registerComponent('finger-poke-collider', {
+        schema: {
+          radius: { type: 'number', default: 0.11 },
+          cooldown: { type: 'number', default: 450 }
+        },
+        init: function () {
+          this.handEls = [
+            document.querySelector('#left-hand'),
+            document.querySelector('#right-hand')
+          ];
+          this.lastTouchTime = 0;
+          this.wasInside = false;
+
+          this.fingerPos = new THREE.Vector3();
+          this.btnPos = new THREE.Vector3();
+          this.btnBox = new THREE.Box3();
+          this.btnSize = new THREE.Vector3();
+        },
+        findIndexTipPosition: function (handEl, outVec) {
+          if (!handEl || !handEl.getAttribute('visible')) return false;
+          const comp = handEl.components && handEl.components['hand-tracking-controls'];
+          if (comp && comp.jointEls) {
+            const tipEl = comp.jointEls['index-finger-tip'] || comp.jointEls['index-finger-phalanx-distal'];
+            if (tipEl && tipEl.object3D) {
+              tipEl.object3D.getWorldPosition(outVec);
+              return true;
+            }
+          }
+          if (handEl.object3D) {
+            let found = false;
+            handEl.object3D.traverse((obj) => {
+              if (found) return;
+              const n = (obj.name || '').toLowerCase();
+              if (n.includes('index') && n.includes('tip')) {
+                obj.getWorldPosition(outVec);
+                found = true;
+              }
+            });
+            if (found) return true;
+            handEl.object3D.getWorldPosition(outVec);
+            return true;
+          }
+          return false;
+        },
+        tick: function (time) {
+          if (!this.el.getAttribute('visible')) return;
+          const parent = this.el.parentElement;
+          if (parent && parent.getAttribute('visible') === false) return;
+
+          this.btnBox.setFromObject(this.el.object3D);
+          if (this.btnBox.isEmpty()) return;
+          this.btnBox.getCenter(this.btnPos);
+          this.btnBox.getSize(this.btnSize);
+
+          const padX = Math.max(this.data.radius, this.btnSize.x * 0.8);
+          const padY = Math.max(this.data.radius, this.btnSize.y * 0.9);
+          const padZ = Math.max(this.data.radius, 0.18);
+
+          let touched = false;
+          for (let i = 0; i < this.handEls.length; i++) {
+            if (!this.findIndexTipPosition(this.handEls[i], this.fingerPos)) continue;
+            if (
+              Math.abs(this.fingerPos.x - this.btnPos.x) <= padX &&
+              Math.abs(this.fingerPos.y - this.btnPos.y) <= padY &&
+              Math.abs(this.fingerPos.z - this.btnPos.z) <= padZ
+            ) {
+              touched = true;
+              break;
+            }
+          }
+
+          if (touched && !this.wasInside && time - this.lastTouchTime > this.data.cooldown) {
+            this.lastTouchTime = time;
+            this.el.emit('click');
+            this.el.setAttribute(
+              'animation__poke',
+              'property: scale; from: 1.2 1.2 1.2; to: 1 1 1; dur: 180; easing: easeOutQuad'
+            );
+          }
+          this.wasInside = touched;
         }
       });
 
@@ -187,13 +249,13 @@
             if (!done) {
               bannerText.setAttribute(
                 'value',
-                'UV STERILIZATION IN PROGRESS (30 MIN)\nClick "30 MIN DONE" sign to simulate elapsed time before FAN OFF'
+                'UV STERILIZATION IN PROGRESS (30 MIN)\nTouch "30 MIN DONE" sign to simulate elapsed time before FAN OFF'
               );
               bannerText.setAttribute('color', '#FFF59D');
             } else {
               bannerText.setAttribute(
                 'value',
-                '30 MIN ELAPSED - UV COMPLETE\nPress FAN button to turn OFF blower (Shutdown Step 4)'
+                '30 MIN ELAPSED - UV COMPLETE\nTouch FAN button to turn OFF blower (Shutdown Step 4)'
               );
               bannerText.setAttribute('color', '#69F0AE');
             }
@@ -223,7 +285,7 @@
                   return;
                 }
                 if (!uv30MinDone) {
-                  updateStatus('WAIT 30 MIN UV!\nClick 30M DONE sign\nbefore FAN OFF', '#FFEB3B');
+                  updateStatus('WAIT 30 MIN UV!\nTouch 30M DONE sign\nbefore FAN OFF', '#FFEB3B');
                   return;
                 }
 
@@ -355,7 +417,7 @@
           setSashVisual(false);
           setLedVisual(false);
           setUvVisual(false);
-          updateStatus('START STEP 1:\nClick FAN to open\n(1.FAN 2.SASH 3.LED)', '#80D8FF');
+          updateStatus('START STEP 1:\nTouch FAN to open\n(1.FAN 2.SASH 3.LED)', '#80D8FF');
         }
       });
     </script>
@@ -372,17 +434,7 @@
       <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
 
       <a-entity id="rig" xr-input-switcher position="0 0 0.08">
-        <a-camera position="0 2.5 0">
-          <!-- ตัวชี้สำรองสำหรับโหมด Hand Tracking (จีบนิ้วเพื่อกด) -->
-          <a-entity
-            id="hand-ray"
-            visible="false"
-            raycaster="objects: .clickable; showLine: true; far: 10; lineColor: #00E676; lineOpacity: 0.9"
-            position="0 -0.04 0"
-          >
-            <a-sphere position="0 0 -1.2" radius="0.015" color="#00E676"></a-sphere>
-          </a-entity>
-        </a-camera>
+        <a-camera position="0 1.75 0"></a-camera>
 
         <a-entity
           id="left-laser"
@@ -395,14 +447,14 @@
           raycaster="objects: .clickable; showLine: true; far: 8"
         ></a-entity>
 
-        <!-- Hand Tracking: articulated hands for bare-hand input -->
+        <!-- Hand Tracking: articulated hands for direct finger poke -->
         <a-entity id="left-hand" hand-tracking-controls="hand: left; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
         <a-entity id="right-hand" hand-tracking-controls="hand: right; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
       </a-entity>
 
       <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
 
-      <a-entity id="bsc-unit" bsc-lesson1-controller position="0 -0.5 -0.3">
+      <a-entity id="bsc-unit" bsc-lesson1-controller position="0 -0.25 -0.3">
         <!-- ขาตั้งโครงเหล็กสีขาว 4 ขา -->
         <a-box position="-1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
         <a-box position="1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
@@ -455,6 +507,7 @@
           <a-box
             id="btn-30min-done"
             class="clickable"
+            finger-poke-collider
             position="0.74 -0.09 0.03"
             width="0.52"
             height="0.09"
@@ -473,7 +526,7 @@
           <a-sphere id="ready-led" position="0.075 0.038 0.068" radius="0.014" color="#F44336"></a-sphere>
           <a-text
             id="bsc-status-text"
-            value="START STEP 1:\nClick FAN to open"
+            value="START STEP 1:\nTouch FAN to open"
             position="0.105 0 0.067"
             width="0.46"
             wrap-count="24"
@@ -481,16 +534,16 @@
             color="#80D8FF"
           ></a-text>
 
-          <a-box id="btn-led" class="clickable" position="0.68 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
+          <a-box id="btn-led" class="clickable" finger-poke-collider position="0.68 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
           <a-text value="LED" position="0.648 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
 
-          <a-box id="btn-uv" class="clickable" position="0.80 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
+          <a-box id="btn-uv" class="clickable" finger-poke-collider position="0.80 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
           <a-text value="UV" position="0.775 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
 
-          <a-box id="btn-fan" class="clickable" position="0.92 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
+          <a-box id="btn-fan" class="clickable" finger-poke-collider position="0.92 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
           <a-text value="FAN" position="0.888 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
 
-          <a-box id="btn-sash" class="clickable" position="1.04 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
+          <a-box id="btn-sash" class="clickable" finger-poke-collider position="1.04 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
           <a-text value="SASH" position="0.998 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
         </a-entity>
 
