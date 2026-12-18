@@ -498,7 +498,7 @@
       <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
 
       <a-entity id="rig" xr-input-switcher position="0 0 0">
-        <a-camera position="0 -0.25 0"></a-camera>
+        <a-camera position="0 0 0"></a-camera>
 
         <a-entity
           id="left-laser"
@@ -511,14 +511,13 @@
           raycaster="objects: .clickable; showLine: true; far: 8"
         ></a-entity>
 
-        <!-- Hand Tracking: articulated hands for direct finger poke -->
         <a-entity id="left-hand" hand-tracking-controls="hand: left; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
         <a-entity id="right-hand" hand-tracking-controls="hand: right; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
       </a-entity>
 
       <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
 
-      <a-entity id="bsc-unit" bsc-lesson1-controller position="0 0.20 -1.35" scale="0.42 0.42 0.42">
+      <a-entity id="bsc-unit" bsc-lesson1-controller position="0 -0.22 -1.45" scale="0.42 0.42 0.42">
         <!-- ขาตั้งโครงเหล็กสีขาว 4 ขา -->
         <a-box position="-1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
         <a-box position="1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
