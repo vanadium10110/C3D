@@ -15,38 +15,42 @@
           const rightHand = this.el.querySelector('#right-hand');
           const handRay = this.el.querySelector('#hand-ray');
 
+          function setRayEnabled(el, enabled) {
+            if (!el) return;
+            el.setAttribute('visible', enabled);
+            el.setAttribute('raycaster', 'enabled', enabled);
+          }
+
           function setHandMode(isHand) {
-            if (leftLaser) {
-              leftLaser.setAttribute('visible', !isHand);
-              const rc = leftLaser.components.raycaster;
-              if (rc) rc.data.enabled = !isHand;
-            }
-            if (rightLaser) {
-              rightLaser.setAttribute('visible', !isHand);
-              const rc = rightLaser.components.raycaster;
-              if (rc) rc.data.enabled = !isHand;
-            }
-            if (handRay) {
-              handRay.setAttribute('visible', isHand);
-              const rc = handRay.components.raycaster;
-              if (rc) rc.data.enabled = isHand;
+            setRayEnabled(leftLaser, !isHand);
+            setRayEnabled(rightLaser, !isHand);
+            setRayEnabled(handRay, isHand);
+          }
+
+          function triggerCurrentHit() {
+            if (!handRay || !handRay.getAttribute('visible')) return;
+            const rc = handRay.components && handRay.components.raycaster;
+            if (!rc) return;
+            const targets = rc.intersectedEls || [];
+            for (let i = 0; i < targets.length; i++) {
+              if (targets[i].classList && targets[i].classList.contains('clickable')) {
+                targets[i].emit('click');
+                return;
+              }
             }
           }
 
-          if (leftHand) {
-            leftHand.addEventListener('hand-tracking-extras-ready', () => setHandMode(true));
-            leftHand.addEventListener('model-loaded', () => setHandMode(true));
-          }
-          if (rightHand) {
-            rightHand.addEventListener('hand-tracking-extras-ready', () => setHandMode(true));
-            rightHand.addEventListener('model-loaded', () => setHandMode(true));
-          }
-          if (leftLaser) {
-            leftLaser.addEventListener('controllerconnected', () => setHandMode(false));
-          }
-          if (rightLaser) {
-            rightLaser.addEventListener('controllerconnected', () => setHandMode(false));
-          }
+          [leftHand, rightHand].forEach((handEl) => {
+            if (!handEl) return;
+            handEl.addEventListener('hand-tracking-extras-ready', () => setHandMode(true));
+            handEl.addEventListener('model-loaded', () => setHandMode(true));
+            handEl.addEventListener('pinchstarted', triggerCurrentHit);
+          });
+
+          [leftLaser, rightLaser].forEach((laserEl) => {
+            if (!laserEl) return;
+            laserEl.addEventListener('controllerconnected', () => setHandMode(false));
+          });
 
           sceneEl.addEventListener('enter-vr', () => {
             const session = sceneEl.xrSession;
@@ -62,14 +66,7 @@
             });
           });
 
-          // รองรับการจีบนิ้ว (selectstart) บนมือเปล่าให้ยิง click ไปยังเป้าที่ raycaster ชี้อยู่
-          sceneEl.addEventListener('selectstart', function () {
-            if (!handRay || !handRay.getAttribute('visible')) return;
-            const rc = handRay.components.raycaster;
-            if (rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
-              rc.intersectedEls[0].emit('click');
-            }
-          });
+          sceneEl.addEventListener('selectstart', triggerCurrentHit);
         }
       });
 
@@ -380,9 +377,11 @@
           <a-entity
             id="hand-ray"
             visible="false"
-            raycaster="objects: .clickable; showLine: true; far: 6; lineColor: #00E676; lineOpacity: 0.85"
+            raycaster="objects: .clickable; showLine: true; far: 10; lineColor: #00E676; lineOpacity: 0.9"
             position="0 -0.04 0"
-          ></a-entity>
+          >
+            <a-sphere position="0 0 -1.2" radius="0.015" color="#00E676"></a-sphere>
+          </a-entity>
         </a-camera>
 
         <a-entity
@@ -403,7 +402,7 @@
 
       <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
 
-      <a-entity id="bsc-unit" bsc-lesson1-controller position="0 0 -0.8">
+      <a-entity id="bsc-unit" bsc-lesson1-controller position="0 0 -0.89">
         <!-- ขาตั้งโครงเหล็กสีขาว 4 ขา -->
         <a-box position="-1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
         <a-box position="1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
