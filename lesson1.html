@@ -51,11 +51,11 @@
 
       AFRAME.registerComponent('finger-poke-collider', {
         schema: {
-          hitRadius: { type: 'number', default: 0.004 },
-          frontTolerance: { type: 'number', default: 0.005 },
-          backTolerance: { type: 'number', default: -0.006 },
-          dwellMs: { type: 'number', default: 320 },
-          cooldown: { type: 'number', default: 1200 }
+          hitRadius: { type: 'number', default: 0.012 },
+          frontTolerance: { type: 'number', default: 0.018 },
+          backTolerance: { type: 'number', default: -0.018 },
+          dwellMs: { type: 'number', default: 80 },
+          cooldown: { type: 'number', default: 650 }
         },
         init: function () {
           this.handEls = [
@@ -98,8 +98,8 @@
 
           const geo = this.el.getAttribute('geometry') || {};
           this.el.object3D.getWorldScale(this.btnScale);
-          const halfW = ((geo.width || 0.09) * 0.5) * this.btnScale.x * 0.65;
-          const halfH = ((geo.height || 0.052) * 0.5) * this.btnScale.y * 0.65;
+          const halfW = ((geo.width || 0.09) * 0.5) * this.btnScale.x;
+          const halfH = ((geo.height || 0.052) * 0.5) * this.btnScale.y;
 
           this.el.object3D.getWorldQuaternion(this.btnQuat);
           this.btnNormal.set(0, 0, 1).applyQuaternion(this.btnQuat).normalize();
@@ -114,7 +114,7 @@
             if (signedDepth > this.data.frontTolerance || signedDepth < this.data.backTolerance) continue;
 
             const planarDistSq = Math.max(0, this.delta.lengthSq() - signedDepth * signedDepth);
-            const maxPlanar = Math.min(halfW, halfH) + this.data.hitRadius;
+            const maxPlanar = Math.max(halfW, halfH) + this.data.hitRadius;
 
             if (planarDistSq <= maxPlanar * maxPlanar) {
               inside = true;
@@ -137,7 +137,7 @@
               this.el.emit('click');
               this.el.setAttribute(
                 'animation__poke',
-                'property: scale; from: 1.1 1.1 1.1; to: 1 1 1; dur: 140; easing: easeOutQuad'
+                'property: scale; from: 1.12 1.12 1.12; to: 1 1 1; dur: 150; easing: easeOutQuad'
               );
             }
           } else {
