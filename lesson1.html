@@ -73,37 +73,72 @@
           this.delta = new THREE.Vector3();
           this.btnQuat = new THREE.Quaternion();
           this.btnScale = new THREE.Vector3();
+          this.tipMarkers = [];
+
+          // สร้างจุดบอกตำแหน่งปลายนิ้วชี้ (ซ่อนอัตโนมัติถ้าไม่มี hand tracking)
+          for (let i = 0; i < 2; i++) {
+            const marker = document.createElement('a-sphere');
+            marker.setAttribute('radius', '0.012');
+            marker.setAttribute('color', '#FF1744');
+            marker.setAttribute('visible', 'false');
+            this.el.sceneEl.appendChild(marker);
+            this.tipMarkers.push(marker);
+          }
         },
-        findIndexTipPosition: function (handEl, outVec) {
-          if (!handEl) return false;
+        findIndexTipPosition: function (handEl, idx, outVec) {
+          const marker = this.tipMarkers[idx];
+          if (!handEl) {
+            if (marker) marker.setAttribute('visible', false);
+            return false;
+          }
+
+          const sceneEl = this.el.sceneEl;
+          const frame = sceneEl && sceneEl.frame;
+          const refSpace = sceneEl && sceneEl.renderer && sceneEl.renderer.xr && sceneEl.renderer.xr.getReferenceSpace();
+          const session = sceneEl && sceneEl.xrSession;
+
+          // 1) อ่านตรงจาก WebXR Hand Joint Pose (แม่นสุดบน Quest)
+          if (frame && refSpace && session && handEl.components && handEl.components['hand-tracking-controls']) {
+            const handedness = handEl.components['hand-tracking-controls'].data.hand;
+            for (const src of session.inputSources) {
+              if (!src.hand || src.handedness !== handedness) continue;
+              const tipJoint = src.hand.get('index-finger-tip');
+              if (tipJoint) {
+                const pose = frame.getJointPose(tipJoint, refSpace);
+                if (pose && pose.transform) {
+                  outVec.set(pose.transform.position.x, pose.transform.position.y, pose.transform.position.z);
+                  if (marker) {
+                    marker.setAttribute('position', `${outVec.x} ${outVec.y} ${outVec.z}`);
+                    marker.setAttribute('visible', true);
+                  }
+                  return true;
+                }
+              }
+            }
+          }
+
+          // 2) Fallback: jointEls / object3D
           const obj3D = handEl.object3D;
-          if (!obj3D || !obj3D.visible) return false;
+          if (!obj3D || !obj3D.visible) {
+            if (marker) marker.setAttribute('visible', false);
+            return false;
+          }
 
           const comp = handEl.components && handEl.components['hand-tracking-controls'];
           if (comp && comp.jointEls) {
-            const tipEl =
-              comp.jointEls['index-finger-tip'] ||
-              comp.jointEls['index-finger-phalanx-distal'];
+            const tipEl = comp.jointEls['index-finger-tip'] || comp.jointEls['index-finger-phalanx-distal'];
             if (tipEl && tipEl.object3D) {
               tipEl.object3D.getWorldPosition(outVec);
+              if (marker) {
+                marker.setAttribute('position', `${outVec.x} ${outVec.y} ${outVec.z}`);
+                marker.setAttribute('visible', true);
+              }
               return true;
             }
           }
 
-          let found = false;
-          obj3D.traverse((node) => {
-            if (found) return;
-            const n = (node.name || '').toLowerCase();
-            if (n.includes('index-finger-tip') || (n.includes('index') && n.includes('tip'))) {
-              node.getWorldPosition(outVec);
-              found = true;
-            }
-          });
-          if (found) return true;
-
-          // Fallback สุดท้าย: ใช้ตำแหน่งโหนดมือใน world space เพื่อให้ยังแตะปุ่มได้แม้ joint ชื่อไม่ตรง
-          obj3D.getWorldPosition(outVec);
-          return outVec.lengthSq() > 0.0001;
+          if (marker) marker.setAttribute('visible', false);
+          return false;
         },
         tick: function (time) {
           if (!this.el.getAttribute('visible')) return;
@@ -122,7 +157,7 @@
 
           let inside = false;
           for (let i = 0; i < this.handEls.length; i++) {
-            if (!this.findIndexTipPosition(this.handEls[i], this.fingerPos)) continue;
+            if (!this.findIndexTipPosition(this.handEls[i], i, this.fingerPos)) continue;
 
             this.delta.subVectors(this.fingerPos, this.btnCenter);
             const signedDepth = this.delta.dot(this.btnNormal);
@@ -465,7 +500,7 @@
       <a-light type="ambient" intensity="0.35" color="#FFFFFF"></a-light>
       <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
 
-      <a-entity id="rig" xr-input-switcher position="0 0 0.05">
+      <a-entity id="rig" xr-input-switcher position="0 0 0">
         <a-camera position="0 0 0"></a-camera>
 
         <a-entity
@@ -486,7 +521,7 @@
 
       <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
 
-      <a-entity id="bsc-unit" bsc-lesson1-controller position="0 0 -0.35" scale="0.52 0.52 0.52">
+      <a-entity id="bsc-unit" bsc-lesson1-controller position="0 0 -0.78" scale="0.42 0.42 0.42">
         <!-- ขาตั้งโครงเหล็กสีขาว 4 ขา -->
         <a-box position="-1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
         <a-box position="1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
