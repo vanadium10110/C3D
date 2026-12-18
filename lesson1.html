@@ -51,8 +51,9 @@
 
       AFRAME.registerComponent('finger-poke-collider', {
         schema: {
-          radius: { type: 'number', default: 0.14 },
-          cooldown: { type: 'number', default: 450 }
+          radius: { type: 'number', default: 0.032 },
+          depthPad: { type: 'number', default: 0.035 },
+          cooldown: { type: 'number', default: 650 }
         },
         init: function () {
           this.handEls = [
@@ -63,33 +64,18 @@
           this.wasInside = false;
 
           this.fingerPos = new THREE.Vector3();
-          this.btnPos = new THREE.Vector3();
-          this.btnBox = new THREE.Box3();
-          this.btnSize = new THREE.Vector3();
+          this.btnScale = new THREE.Vector3();
+          this.localFingerPos = new THREE.Vector3();
         },
         findIndexTipPosition: function (handEl, outVec) {
           if (!handEl || !handEl.getAttribute('visible')) return false;
           const comp = handEl.components && handEl.components['hand-tracking-controls'];
           if (comp && comp.jointEls) {
-            const tipEl = comp.jointEls['index-finger-tip'] || comp.jointEls['index-finger-phalanx-distal'];
+            const tipEl = comp.jointEls['index-finger-tip'];
             if (tipEl && tipEl.object3D) {
               tipEl.object3D.getWorldPosition(outVec);
               return true;
             }
-          }
-          if (handEl.object3D) {
-            let found = false;
-            handEl.object3D.traverse((obj) => {
-              if (found) return;
-              const n = (obj.name || '').toLowerCase();
-              if (n.includes('index') && n.includes('tip')) {
-                obj.getWorldPosition(outVec);
-                found = true;
-              }
-            });
-            if (found) return true;
-            handEl.object3D.getWorldPosition(outVec);
-            return true;
           }
           return false;
         },
@@ -98,23 +84,28 @@
           const parent = this.el.parentElement;
           if (parent && parent.getAttribute('visible') === false) return;
 
-          this.btnBox.setFromObject(this.el.object3D);
-          if (this.btnBox.isEmpty()) return;
-          this.btnBox.getCenter(this.btnPos);
-          this.btnBox.getSize(this.btnSize);
+          const geo = this.el.getAttribute('geometry') || {};
+          const w = (geo.width || 0.09) * 0.5;
+          const h = (geo.height || 0.052) * 0.5;
+          const d = (geo.depth || 0.015) * 0.5;
 
-          const padX = Math.max(this.data.radius, this.btnSize.x * 0.8);
-          const padY = Math.max(this.data.radius, this.btnSize.y * 0.9);
-          const padZ = Math.max(this.data.radius, 0.18);
+          this.el.object3D.getWorldScale(this.btnScale);
+          const halfX = w * this.btnScale.x + this.data.radius * 0.35;
+          const halfY = h * this.btnScale.y + this.data.radius * 0.35;
+          const halfZ = d * this.btnScale.z + this.data.depthPad;
 
           let touched = false;
           for (let i = 0; i < this.handEls.length; i++) {
             if (!this.findIndexTipPosition(this.handEls[i], this.fingerPos)) continue;
-            if (
-              Math.abs(this.fingerPos.x - this.btnPos.x) <= padX &&
-              Math.abs(this.fingerPos.y - this.btnPos.y) <= padY &&
-              Math.abs(this.fingerPos.z - this.btnPos.z) <= padZ
-            ) {
+
+            this.localFingerPos.copy(this.fingerPos);
+            this.el.object3D.worldToLocal(this.localFingerPos);
+
+            const lx = Math.abs(this.localFingerPos.x) * this.btnScale.x;
+            const ly = Math.abs(this.localFingerPos.y) * this.btnScale.y;
+            const lz = Math.abs(this.localFingerPos.z) * this.btnScale.z;
+
+            if (lx <= halfX && ly <= halfY && lz <= halfZ) {
               touched = true;
               break;
             }
@@ -125,7 +116,7 @@
             this.el.emit('click');
             this.el.setAttribute(
               'animation__poke',
-              'property: scale; from: 1.2 1.2 1.2; to: 1 1 1; dur: 180; easing: easeOutQuad'
+              'property: scale; from: 1.12 1.12 1.12; to: 1 1 1; dur: 150; easing: easeOutQuad'
             );
           }
           this.wasInside = touched;
@@ -433,9 +424,8 @@
       <a-light type="ambient" intensity="0.35" color="#FFFFFF"></a-light>
       <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
 
-      <!-- ใช้ y=0 เมื่อเปิด local-floor เพื่อให้ Meta Quest ใช้ความสูงจริงของผู้เล่นแบบ 1:1 -->
       <a-entity id="rig" xr-input-switcher position="0 0 0.05">
-  <a-camera position="0 0 0"></a-camera>
+        <a-camera position="0 0 0"></a-camera>
 
         <a-entity
           id="left-laser"
@@ -455,8 +445,7 @@
 
       <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
 
-      <!-- สเกล 0.52 = กว้าง ~1.32 ม. (ใกล้เคียงตู้ BSC 4 ฟุตจริง) -->
-      <a-entity id="bsc-unit" bsc-lesson1-controller position="0 0 -0.95" scale="0.52 0.52 0.52">
+      <a-entity id="bsc-unit" bsc-lesson1-controller position="0 0 -0.35" scale="0.52 0.52 0.52">
         <!-- ขาตั้งโครงเหล็กสีขาว 4 ขา -->
         <a-box position="-1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
         <a-box position="1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
