@@ -225,12 +225,9 @@
           let startupDelayTimerId = null;
           let uvTimerId = null;
 
-          // Web Audio: สังเคราะห์เสียงลมพัดลม BSC (Pink noise + Bandpass/Lowpass + LFO)
+          // Web Audio: เสียงลมพัดลม BSC (Pink noise + Bandpass/Lowpass + LFO)
           let audioCtx = null;
           let fanGain = null;
-          let fanSource = null;
-          let lfoOsc = null;
-          let lfoGain = null;
 
           function ensureFanAudio() {
             const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
@@ -257,7 +254,7 @@
                 b6 = white * 0.115926;
               }
 
-              fanSource = audioCtx.createBufferSource();
+              const fanSource = audioCtx.createBufferSource();
               fanSource.buffer = noiseBuffer;
               fanSource.loop = true;
 
@@ -273,11 +270,10 @@
               fanGain = audioCtx.createGain();
               fanGain.gain.value = 0.0001;
 
-              // ขยับโทนลมเล็กน้อยให้เหมือนการไหลของอากาศจริง
-              lfoOsc = audioCtx.createOscillator();
+              const lfoOsc = audioCtx.createOscillator();
               lfoOsc.type = 'sine';
               lfoOsc.frequency.value = 0.35;
-              lfoGain = audioCtx.createGain();
+              const lfoGain = audioCtx.createGain();
               lfoGain.gain.value = 45;
               lfoOsc.connect(lfoGain);
               lfoGain.connect(bandpass.frequency);
