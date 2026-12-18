@@ -51,11 +51,11 @@
 
       AFRAME.registerComponent('finger-poke-collider', {
         schema: {
-          hitRadius: { type: 'number', default: 0.012 },
-          frontTolerance: { type: 'number', default: 0.018 },
-          backTolerance: { type: 'number', default: -0.018 },
-          dwellMs: { type: 'number', default: 80 },
-          cooldown: { type: 'number', default: 650 }
+          hitRadius: { type: 'number', default: 0.025 },
+          frontTolerance: { type: 'number', default: 0.045 },
+          backTolerance: { type: 'number', default: -0.045 },
+          dwellMs: { type: 'number', default: 0 },
+          cooldown: { type: 'number', default: 550 }
         },
         init: function () {
           this.handEls = [
@@ -73,31 +73,47 @@
           this.delta = new THREE.Vector3();
           this.btnQuat = new THREE.Quaternion();
           this.btnScale = new THREE.Vector3();
-          this.box = new THREE.Box3();
         },
         findIndexTipPosition: function (handEl, outVec) {
-          if (!handEl || !handEl.getAttribute('visible')) return false;
+          if (!handEl) return false;
+          const obj3D = handEl.object3D;
+          if (!obj3D || !obj3D.visible) return false;
+
           const comp = handEl.components && handEl.components['hand-tracking-controls'];
           if (comp && comp.jointEls) {
-            const tipEl = comp.jointEls['index-finger-tip'];
+            const tipEl =
+              comp.jointEls['index-finger-tip'] ||
+              comp.jointEls['index-finger-phalanx-distal'];
             if (tipEl && tipEl.object3D) {
               tipEl.object3D.getWorldPosition(outVec);
               return true;
             }
           }
-          return false;
+
+          let found = false;
+          obj3D.traverse((node) => {
+            if (found) return;
+            const n = (node.name || '').toLowerCase();
+            if (n.includes('index-finger-tip') || (n.includes('index') && n.includes('tip'))) {
+              node.getWorldPosition(outVec);
+              found = true;
+            }
+          });
+          if (found) return true;
+
+          // Fallback สุดท้าย: ใช้ตำแหน่งโหนดมือใน world space เพื่อให้ยังแตะปุ่มได้แม้ joint ชื่อไม่ตรง
+          obj3D.getWorldPosition(outVec);
+          return outVec.lengthSq() > 0.0001;
         },
         tick: function (time) {
           if (!this.el.getAttribute('visible')) return;
           const parent = this.el.parentElement;
           if (parent && parent.getAttribute('visible') === false) return;
 
-          this.box.setFromObject(this.el.object3D);
-          if (this.box.isEmpty()) return;
-          this.box.getCenter(this.btnCenter);
-
+          this.el.object3D.getWorldPosition(this.btnCenter);
           const geo = this.el.getAttribute('geometry') || {};
           this.el.object3D.getWorldScale(this.btnScale);
+
           const halfW = ((geo.width || 0.09) * 0.5) * this.btnScale.x;
           const halfH = ((geo.height || 0.052) * 0.5) * this.btnScale.y;
 
@@ -137,7 +153,7 @@
               this.el.emit('click');
               this.el.setAttribute(
                 'animation__poke',
-                'property: scale; from: 1.12 1.12 1.12; to: 1 1 1; dur: 150; easing: easeOutQuad'
+                'property: scale; from: 1.15 1.15 1.15; to: 1 1 1; dur: 150; easing: easeOutQuad'
               );
             }
           } else {
