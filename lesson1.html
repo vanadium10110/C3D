@@ -124,13 +124,31 @@
             return false;
           }
 
+          const obj3D = handEl.object3D;
+          const comp = handEl.components && handEl.components['hand-tracking-controls'];
+
+          // 1) ใช้ world position ของ joint mesh ที่เรนเดอร์จริงก่อน เพื่อไม่ให้เหลื่อมกับ offset ของ referenceSpace
+          if (obj3D && obj3D.visible && comp && comp.jointEls) {
+            const tipEl = comp.jointEls['index-finger-tip'] || comp.jointEls['index-finger-phalanx-distal'];
+            if (tipEl && tipEl.object3D) {
+              tipEl.object3D.getWorldPosition(outVec);
+              if (marker) {
+                marker.object3D.position.copy(outVec);
+                marker.setAttribute('visible', true);
+              }
+              return true;
+            }
+          }
+
+          // 2) Fallback ไปใช้ WebXR joint pose และแปลงผ่าน XR camera parent (rig) ให้ตรง space
           const sceneEl = this.el.sceneEl;
           const frame = sceneEl && sceneEl.frame;
-          const refSpace = sceneEl && sceneEl.renderer && sceneEl.renderer.xr && sceneEl.renderer.xr.getReferenceSpace();
+          const renderer = sceneEl && sceneEl.renderer;
+          const refSpace = renderer && renderer.xr && renderer.xr.getReferenceSpace();
           const session = sceneEl && sceneEl.xrSession;
 
-          if (frame && refSpace && session && handEl.components && handEl.components['hand-tracking-controls']) {
-            const handedness = handEl.components['hand-tracking-controls'].data.hand;
+          if (frame && refSpace && session && comp) {
+            const handedness = comp.data.hand;
             for (const src of session.inputSources) {
               if (!src.hand || src.handedness !== handedness) continue;
               const tipJoint = src.hand.get('index-finger-tip');
@@ -138,32 +156,17 @@
                 const pose = frame.getJointPose(tipJoint, refSpace);
                 if (pose && pose.transform) {
                   outVec.set(pose.transform.position.x, pose.transform.position.y, pose.transform.position.z);
+                  const rig = sceneEl.querySelector('#rig');
+                  if (rig && rig.object3D) {
+                    rig.object3D.localToWorld(outVec);
+                  }
                   if (marker) {
-                    marker.setAttribute('position', `${outVec.x} ${outVec.y} ${outVec.z}`);
+                    marker.object3D.position.copy(outVec);
                     marker.setAttribute('visible', true);
                   }
                   return true;
                 }
               }
-            }
-          }
-
-          const obj3D = handEl.object3D;
-          if (!obj3D || !obj3D.visible) {
-            if (marker) marker.setAttribute('visible', false);
-            return false;
-          }
-
-          const comp = handEl.components && handEl.components['hand-tracking-controls'];
-          if (comp && comp.jointEls) {
-            const tipEl = comp.jointEls['index-finger-tip'] || comp.jointEls['index-finger-phalanx-distal'];
-            if (tipEl && tipEl.object3D) {
-              tipEl.object3D.getWorldPosition(outVec);
-              if (marker) {
-                marker.setAttribute('position', `${outVec.x} ${outVec.y} ${outVec.z}`);
-                marker.setAttribute('visible', true);
-              }
-              return true;
             }
           }
 
