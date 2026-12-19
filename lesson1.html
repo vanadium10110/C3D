@@ -6,6 +6,39 @@
     <title>Thermo 1300 Series A2 - Lesson 1: Startup & Shutdown Sequence</title>
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
     <script>
+      AFRAME.registerComponent('xr-camera-height-scale', {
+        schema: {
+          factor: { type: 'number', default: 0.5 },
+          desktopY: { type: 'number', default: -0.5 }
+        },
+        init: function () {
+          const sceneEl = this.el.sceneEl;
+          this.el.object3D.position.y = this.data.desktopY;
+
+          sceneEl.addEventListener('enter-vr', () => {
+            const session = sceneEl.xrSession;
+            const renderer = sceneEl.renderer;
+            if (!session || !renderer || !renderer.xr) return;
+
+            const applyScaledFloor = () => {
+              const refSpace = renderer.xr.getReferenceSpace();
+              if (!refSpace || typeof XRRigidTransform === 'undefined') return;
+              // เลื่อนฐานกล้องลง 50% ของระดับความสูงเริ่มต้นในเซสชัน
+              const offsetY = (1 - this.data.factor) * 1.0;
+              const transform = new XRRigidTransform({ x: 0, y: offsetY, z: 0 });
+              renderer.xr.setReferenceSpace(refSpace.getOffsetReferenceSpace(transform));
+              this.el.object3D.position.y = 0;
+            };
+
+            requestAnimationFrame(applyScaledFloor);
+          });
+
+          sceneEl.addEventListener('exit-vr', () => {
+            this.el.object3D.position.y = this.data.desktopY;
+          });
+        }
+      });
+
       AFRAME.registerComponent('xr-input-switcher', {
         init: function () {
           const sceneEl = this.el.sceneEl;
@@ -497,7 +530,7 @@
       <a-light type="ambient" intensity="0.35" color="#FFFFFF"></a-light>
       <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
 
-      <a-entity id="rig" xr-input-switcher position="0 0 0">
+      <a-entity id="rig" xr-input-switcher xr-camera-height-scale="factor: 0.5; desktopY: -0.5" position="0 -0.5 0">
         <a-camera position="0 0 0"></a-camera>
 
         <a-entity
