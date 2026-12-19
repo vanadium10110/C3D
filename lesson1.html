@@ -16,21 +16,8 @@
           this.el.object3D.position.y = this.data.desktopY;
 
           sceneEl.addEventListener('enter-vr', () => {
-            const session = sceneEl.xrSession;
-            const renderer = sceneEl.renderer;
-            if (!session || !renderer || !renderer.xr) return;
-
-            const applyScaledFloor = () => {
-              const refSpace = renderer.xr.getReferenceSpace();
-              if (!refSpace || typeof XRRigidTransform === 'undefined') return;
-              // เลื่อนฐานกล้องลง 50% ของระดับความสูงเริ่มต้นในเซสชัน
-              const offsetY = (1 - this.data.factor) * 1.0;
-              const transform = new XRRigidTransform({ x: 0, y: offsetY, z: 0 });
-              renderer.xr.setReferenceSpace(refSpace.getOffsetReferenceSpace(transform));
-              this.el.object3D.position.y = 0;
-            };
-
-            requestAnimationFrame(applyScaledFloor);
+            // ใช้ offset บน #rig แทนการเรียก setReferenceSpace ซ้อน เพื่อไม่ให้ hand-tracking เพี้ยนจากจุดแดง
+            this.el.object3D.position.y = -(1 - this.data.factor) * 1.0;
           });
 
           sceneEl.addEventListener('exit-vr', () => {
@@ -82,6 +69,92 @@
         }
       });
 
+      // ตัวติดตามปลายนิ้วชี้ระดับ Scene (มีแค่ซ้าย/ขวาอย่างละ 1 จุด ไม่ซ้อนกับทุกปุ่ม)
+      AFRAME.registerComponent('hand-tip-tracker', {
+        init: function () {
+          this.handEls = [
+            document.querySelector('#left-hand'),
+            document.querySelector('#right-hand')
+          ];
+          this.positions = [new THREE.Vector3(), new THREE.Vector3()];
+          this.active = [false, false];
+          this.markers = [];
+
+          for (let i = 0; i < 2; i++) {
+            const marker = document.createElement('a-sphere');
+            marker.setAttribute('radius', '0.012');
+            marker.setAttribute('color', '#FF1744');
+            marker.setAttribute('visible', 'false');
+            this.el.appendChild(marker);
+            this.markers.push(marker);
+          }
+        },
+        tick: function () {
+          const sceneEl = this.el;
+          const frame = sceneEl.frame;
+          const renderer = sceneEl.renderer;
+          const xrCam = renderer && renderer.xr && renderer.xr.getCamera();
+          const refSpace = renderer && renderer.xr && renderer.xr.getReferenceSpace();
+          const session = sceneEl.xrSession;
+
+          for (let i = 0; i < this.handEls.length; i++) {
+            const handEl = this.handEls[i];
+            const marker = this.markers[i];
+            this.active[i] = false;
+
+            if (!handEl || !handEl.object3D || !handEl.object3D.visible) {
+              if (marker) marker.setAttribute('visible', false);
+              continue;
+            }
+
+            let found = false;
+
+            // 1) ดึงจาก joint mesh ของมือโดยตรง (ตรงกับ mesh มือที่สุด)
+            const comp = handEl.components && handEl.components['hand-tracking-controls'];
+            if (comp && comp.jointEls) {
+              const tipEl = comp.jointEls['index-finger-tip'] || comp.jointEls['index-finger-phalanx-distal'];
+              if (tipEl && tipEl.object3D) {
+                tipEl.object3D.getWorldPosition(this.positions[i]);
+                found = true;
+              }
+            }
+
+            // 2) Fallback: ใช้ WebXR joint pose แล้วแปลงเข้า XR camera parent space
+            if (!found && frame && refSpace && session && comp) {
+              const handedness = comp.data.hand;
+              for (const src of session.inputSources) {
+                if (!src.hand || src.handedness !== handedness) continue;
+                const tipJoint = src.hand.get('index-finger-tip');
+                if (tipJoint) {
+                  const pose = frame.getJointPose(tipJoint, refSpace);
+                  if (pose && pose.transform) {
+                    this.positions[i].set(
+                      pose.transform.position.x,
+                      pose.transform.position.y,
+                      pose.transform.position.z
+                    );
+                    if (xrCam && xrCam.parent) {
+                      this.positions[i].applyMatrix4(xrCam.parent.matrixWorld);
+                    }
+                    found = true;
+                  }
+                }
+              }
+            }
+
+            if (found) {
+              this.active[i] = true;
+              if (marker) {
+                marker.object3D.position.copy(this.positions[i]);
+                marker.setAttribute('visible', true);
+              }
+            } else if (marker) {
+              marker.setAttribute('visible', false);
+            }
+          }
+        }
+      });
+
       AFRAME.registerComponent('finger-poke-collider', {
         schema: {
           hitRadius: { type: 'number', default: 0.025 },
@@ -91,92 +164,24 @@
           cooldown: { type: 'number', default: 550 }
         },
         init: function () {
-          this.handEls = [
-            document.querySelector('#left-hand'),
-            document.querySelector('#right-hand')
-          ];
           this.lastTouchTime = 0;
           this.enterTime = 0;
           this.wasInside = false;
           this.firedThisTouch = false;
 
-          this.fingerPos = new THREE.Vector3();
           this.btnCenter = new THREE.Vector3();
           this.btnNormal = new THREE.Vector3();
           this.delta = new THREE.Vector3();
           this.btnQuat = new THREE.Quaternion();
           this.btnScale = new THREE.Vector3();
-          this.tipMarkers = [];
-
-          for (let i = 0; i < 2; i++) {
-            const marker = document.createElement('a-sphere');
-            marker.setAttribute('radius', '0.012');
-            marker.setAttribute('color', '#FF1744');
-            marker.setAttribute('visible', 'false');
-            this.el.sceneEl.appendChild(marker);
-            this.tipMarkers.push(marker);
-          }
-        },
-        findIndexTipPosition: function (handEl, idx, outVec) {
-          const marker = this.tipMarkers[idx];
-          if (!handEl) {
-            if (marker) marker.setAttribute('visible', false);
-            return false;
-          }
-
-          const obj3D = handEl.object3D;
-          const comp = handEl.components && handEl.components['hand-tracking-controls'];
-
-          // 1) ใช้ world position ของ joint mesh ที่เรนเดอร์จริงก่อน เพื่อไม่ให้เหลื่อมกับ offset ของ referenceSpace
-          if (obj3D && obj3D.visible && comp && comp.jointEls) {
-            const tipEl = comp.jointEls['index-finger-tip'] || comp.jointEls['index-finger-phalanx-distal'];
-            if (tipEl && tipEl.object3D) {
-              tipEl.object3D.getWorldPosition(outVec);
-              if (marker) {
-                marker.object3D.position.copy(outVec);
-                marker.setAttribute('visible', true);
-              }
-              return true;
-            }
-          }
-
-          // 2) Fallback ไปใช้ WebXR joint pose และแปลงผ่าน XR camera parent (rig) ให้ตรง space
-          const sceneEl = this.el.sceneEl;
-          const frame = sceneEl && sceneEl.frame;
-          const renderer = sceneEl && sceneEl.renderer;
-          const refSpace = renderer && renderer.xr && renderer.xr.getReferenceSpace();
-          const session = sceneEl && sceneEl.xrSession;
-
-          if (frame && refSpace && session && comp) {
-            const handedness = comp.data.hand;
-            for (const src of session.inputSources) {
-              if (!src.hand || src.handedness !== handedness) continue;
-              const tipJoint = src.hand.get('index-finger-tip');
-              if (tipJoint) {
-                const pose = frame.getJointPose(tipJoint, refSpace);
-                if (pose && pose.transform) {
-                  outVec.set(pose.transform.position.x, pose.transform.position.y, pose.transform.position.z);
-                  const rig = sceneEl.querySelector('#rig');
-                  if (rig && rig.object3D) {
-                    rig.object3D.localToWorld(outVec);
-                  }
-                  if (marker) {
-                    marker.object3D.position.copy(outVec);
-                    marker.setAttribute('visible', true);
-                  }
-                  return true;
-                }
-              }
-            }
-          }
-
-          if (marker) marker.setAttribute('visible', false);
-          return false;
         },
         tick: function (time) {
           if (!this.el.getAttribute('visible')) return;
           const parent = this.el.parentElement;
           if (parent && parent.getAttribute('visible') === false) return;
+
+          const trackerComp = this.el.sceneEl && this.el.sceneEl.components && this.el.sceneEl.components['hand-tip-tracker'];
+          if (!trackerComp) return;
 
           this.el.object3D.getWorldPosition(this.btnCenter);
           const geo = this.el.getAttribute('geometry') || {};
@@ -189,10 +194,10 @@
           this.btnNormal.set(0, 0, 1).applyQuaternion(this.btnQuat).normalize();
 
           let inside = false;
-          for (let i = 0; i < this.handEls.length; i++) {
-            if (!this.findIndexTipPosition(this.handEls[i], i, this.fingerPos)) continue;
+          for (let i = 0; i < 2; i++) {
+            if (!trackerComp.active[i]) continue;
 
-            this.delta.subVectors(this.fingerPos, this.btnCenter);
+            this.delta.subVectors(trackerComp.positions[i], this.btnCenter);
             const signedDepth = this.delta.dot(this.btnNormal);
 
             if (signedDepth > this.data.frontTolerance || signedDepth < this.data.backTolerance) continue;
@@ -524,6 +529,7 @@
   </head>
   <body>
     <a-scene
+      hand-tip-tracker
       cursor="rayOrigin: mouse"
       raycaster="objects: .clickable"
       webxr="requiredFeatures: local-floor; optionalFeatures: hand-tracking, bounded-floor"
