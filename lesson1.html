@@ -16,7 +16,6 @@
           this.el.object3D.position.y = this.data.desktopY;
 
           sceneEl.addEventListener('enter-vr', () => {
-            // ไม่เลื่อน #rig แยกจาก WebXR hand space เพื่อกันมือกับจุดแดงเหลื่อมกัน
             this.el.object3D.position.y = 0;
           });
 
@@ -69,8 +68,10 @@
         }
       });
 
-      // ติดตามปลายนิ้วชี้จาก WebXR joint pose โดยตรงและอัปเดต matrixWorld ให้ตรงกับมือ
       AFRAME.registerComponent('hand-tip-tracker', {
+        schema: {
+          offsetY: { type: 'number', default: 0 }
+        },
         init: function () {
           this.hands = [
             { el: document.querySelector('#left-hand'), handedness: 'left' },
@@ -79,7 +80,7 @@
           this.positions = [new THREE.Vector3(), new THREE.Vector3()];
           this.active = [false, false];
           this.markers = [];
-          this.rigMat = new THREE.Matrix4();
+          this.tmpVec = new THREE.Vector3();
 
           for (let i = 0; i < 2; i++) {
             const marker = document.createElement('a-sphere');
@@ -92,19 +93,14 @@
         },
         tick: function () {
           const sceneEl = this.el;
+          const isVR = sceneEl.is('vr-mode');
           const frame = sceneEl.frame;
           const renderer = sceneEl.renderer;
           const xr = renderer && renderer.xr;
           const session = sceneEl.xrSession;
           const refSpace = xr && xr.getReferenceSpace ? xr.getReferenceSpace() : null;
+          const xrCam = xr && xr.getCamera ? xr.getCamera() : null;
           const rig = sceneEl.querySelector('#rig');
-
-          if (rig && rig.object3D) {
-            rig.object3D.updateMatrixWorld(true);
-            this.rigMat.copy(rig.object3D.matrixWorld);
-          } else {
-            this.rigMat.identity();
-          }
 
           for (let i = 0; i < this.hands.length; i++) {
             const { el: handEl, handedness } = this.hands[i];
@@ -118,31 +114,44 @@
 
             let found = false;
 
-            // 1) อ่าน index-finger-tip จาก WebXR XRFrame โดยตรง
-            if (frame && refSpace && session) {
+            // 1) ใช้ jointEls ของ A-Frame ก่อนถ้ามีและอยู่ใน world space ปกติ
+            const comp = handEl.components && handEl.components['hand-tracking-controls'];
+            if (comp && comp.jointEls) {
+              const tipEl = comp.jointEls['index-finger-tip'] || comp.jointEls['index-finger-phalanx-distal'];
+              if (tipEl && tipEl.object3D) {
+                tipEl.object3D.updateMatrixWorld(true);
+                tipEl.object3D.getWorldPosition(this.positions[i]);
+                found = true;
+              }
+            }
+
+            // 2) ถ้าไม่เจอ jointEls ให้ใช้ WebXR pose โดยไม่คูณ rigMat ซ้ำ
+            if (!found && isVR && frame && refSpace && session) {
               for (const src of session.inputSources) {
                 if (!src.hand || src.handedness !== handedness) continue;
                 const tipJoint = src.hand.get('index-finger-tip');
                 if (!tipJoint) continue;
                 const pose = frame.getJointPose(tipJoint, refSpace);
                 if (pose && pose.transform) {
-                  this.positions[i]
-                    .set(pose.transform.position.x, pose.transform.position.y, pose.transform.position.z)
-                    .applyMatrix4(this.rigMat);
+                  this.tmpVec.set(
+                    pose.transform.position.x,
+                    pose.transform.position.y,
+                    pose.transform.position.z
+                  );
+                  if (xrCam && xrCam.parent && xrCam.parent !== sceneEl.object3D) {
+                    this.tmpVec.applyMatrix4(xrCam.parent.matrixWorld);
+                  } else if (rig && rig.object3D && rig.object3D.position.y !== 0) {
+                    this.tmpVec.y += rig.object3D.position.y;
+                  }
+                  this.positions[i].copy(this.tmpVec);
                   found = true;
                   break;
                 }
               }
             }
 
-            // 2) Fallback: ใช้ world position ของ handEl เอง (ไม่ผ่าน jointEls ที่อาจค้าง)
-            if (!found) {
-              handEl.object3D.updateMatrixWorld(true);
-              handEl.object3D.getWorldPosition(this.positions[i]);
-              found = true;
-            }
-
             if (found) {
+              this.positions[i].y += this.data.offsetY;
               this.active[i] = true;
               if (marker) {
                 marker.object3D.position.copy(this.positions[i]);
@@ -531,7 +540,7 @@
   </head>
   <body>
     <a-scene
-      hand-tip-tracker
+      hand-tip-tracker="offsetY: 0"
       cursor="rayOrigin: mouse"
       raycaster="objects: .clickable"
       webxr="requiredFeatures: local-floor; optionalFeatures: hand-tracking, bounded-floor"
