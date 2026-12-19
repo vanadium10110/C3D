@@ -16,8 +16,8 @@
           this.el.object3D.position.y = this.data.desktopY;
 
           sceneEl.addEventListener('enter-vr', () => {
-            // ใช้ offset บน #rig แทนการเรียก setReferenceSpace ซ้อน เพื่อไม่ให้ hand-tracking เพี้ยนจากจุดแดง
-            this.el.object3D.position.y = -(1 - this.data.factor) * 1.0;
+            // ไม่เลื่อน #rig แยกจาก WebXR hand space เพื่อกันมือกับจุดแดงเหลื่อมกัน
+            this.el.object3D.position.y = 0;
           });
 
           sceneEl.addEventListener('exit-vr', () => {
@@ -69,16 +69,17 @@
         }
       });
 
-      // ตัวติดตามปลายนิ้วชี้ระดับ Scene (มีแค่ซ้าย/ขวาอย่างละ 1 จุด ไม่ซ้อนกับทุกปุ่ม)
+      // ติดตามปลายนิ้วชี้จาก WebXR joint pose โดยตรงและอัปเดต matrixWorld ให้ตรงกับมือ
       AFRAME.registerComponent('hand-tip-tracker', {
         init: function () {
-          this.handEls = [
-            document.querySelector('#left-hand'),
-            document.querySelector('#right-hand')
+          this.hands = [
+            { el: document.querySelector('#left-hand'), handedness: 'left' },
+            { el: document.querySelector('#right-hand'), handedness: 'right' }
           ];
           this.positions = [new THREE.Vector3(), new THREE.Vector3()];
           this.active = [false, false];
           this.markers = [];
+          this.rigMat = new THREE.Matrix4();
 
           for (let i = 0; i < 2; i++) {
             const marker = document.createElement('a-sphere');
@@ -93,12 +94,20 @@
           const sceneEl = this.el;
           const frame = sceneEl.frame;
           const renderer = sceneEl.renderer;
-          const xrCam = renderer && renderer.xr && renderer.xr.getCamera();
-          const refSpace = renderer && renderer.xr && renderer.xr.getReferenceSpace();
+          const xr = renderer && renderer.xr;
           const session = sceneEl.xrSession;
+          const refSpace = xr && xr.getReferenceSpace ? xr.getReferenceSpace() : null;
+          const rig = sceneEl.querySelector('#rig');
 
-          for (let i = 0; i < this.handEls.length; i++) {
-            const handEl = this.handEls[i];
+          if (rig && rig.object3D) {
+            rig.object3D.updateMatrixWorld(true);
+            this.rigMat.copy(rig.object3D.matrixWorld);
+          } else {
+            this.rigMat.identity();
+          }
+
+          for (let i = 0; i < this.hands.length; i++) {
+            const { el: handEl, handedness } = this.hands[i];
             const marker = this.markers[i];
             this.active[i] = false;
 
@@ -109,43 +118,35 @@
 
             let found = false;
 
-            // 1) ดึงจาก joint mesh ของมือโดยตรง (ตรงกับ mesh มือที่สุด)
-            const comp = handEl.components && handEl.components['hand-tracking-controls'];
-            if (comp && comp.jointEls) {
-              const tipEl = comp.jointEls['index-finger-tip'] || comp.jointEls['index-finger-phalanx-distal'];
-              if (tipEl && tipEl.object3D) {
-                tipEl.object3D.getWorldPosition(this.positions[i]);
-                found = true;
-              }
-            }
-
-            // 2) Fallback: ใช้ WebXR joint pose แล้วแปลงเข้า XR camera parent space
-            if (!found && frame && refSpace && session && comp) {
-              const handedness = comp.data.hand;
+            // 1) อ่าน index-finger-tip จาก WebXR XRFrame โดยตรง
+            if (frame && refSpace && session) {
               for (const src of session.inputSources) {
                 if (!src.hand || src.handedness !== handedness) continue;
                 const tipJoint = src.hand.get('index-finger-tip');
-                if (tipJoint) {
-                  const pose = frame.getJointPose(tipJoint, refSpace);
-                  if (pose && pose.transform) {
-                    this.positions[i].set(
-                      pose.transform.position.x,
-                      pose.transform.position.y,
-                      pose.transform.position.z
-                    );
-                    if (xrCam && xrCam.parent) {
-                      this.positions[i].applyMatrix4(xrCam.parent.matrixWorld);
-                    }
-                    found = true;
-                  }
+                if (!tipJoint) continue;
+                const pose = frame.getJointPose(tipJoint, refSpace);
+                if (pose && pose.transform) {
+                  this.positions[i]
+                    .set(pose.transform.position.x, pose.transform.position.y, pose.transform.position.z)
+                    .applyMatrix4(this.rigMat);
+                  found = true;
+                  break;
                 }
               }
+            }
+
+            // 2) Fallback: ใช้ world position ของ handEl เอง (ไม่ผ่าน jointEls ที่อาจค้าง)
+            if (!found) {
+              handEl.object3D.updateMatrixWorld(true);
+              handEl.object3D.getWorldPosition(this.positions[i]);
+              found = true;
             }
 
             if (found) {
               this.active[i] = true;
               if (marker) {
                 marker.object3D.position.copy(this.positions[i]);
+                marker.object3D.updateMatrixWorld(true);
                 marker.setAttribute('visible', true);
               }
             } else if (marker) {
@@ -183,6 +184,7 @@
           const trackerComp = this.el.sceneEl && this.el.sceneEl.components && this.el.sceneEl.components['hand-tip-tracker'];
           if (!trackerComp) return;
 
+          this.el.object3D.updateMatrixWorld(true);
           this.el.object3D.getWorldPosition(this.btnCenter);
           const geo = this.el.getAttribute('geometry') || {};
           this.el.object3D.getWorldScale(this.btnScale);
@@ -559,7 +561,7 @@
 
       <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
 
-      <a-entity id="bsc-unit" bsc-lesson1-controller position="0 0 -0.725" scale="0.42 0.63 0.42">
+      <a-entity id="bsc-unit" bsc-lesson1-controller position="0 -0.35 -0.725" scale="0.42 0.63 0.42">
         <!-- ขาตั้งโครงเหล็กสีขาว 4 ขา -->
         <a-box position="-1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
         <a-box position="1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
