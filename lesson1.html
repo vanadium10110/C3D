@@ -8,8 +8,8 @@
     <script>
       AFRAME.registerComponent('xr-camera-height-scale', {
         schema: {
-          factor: { type: 'number', default: 0.6 },
-          desktopY: { type: 'number', default: -0.4 }
+          factor: { type: 'number', default: 0.5 },
+          desktopY: { type: 'number', default: -0.5 }
         },
         init: function () {
           const sceneEl = this.el.sceneEl;
@@ -23,7 +23,7 @@
             const applyScaledFloor = () => {
               const refSpace = renderer.xr.getReferenceSpace();
               if (!refSpace || typeof XRRigidTransform === 'undefined') return;
-              // ปรับฐานกล้องให้สูงขึ้นอีก 20% จากการลดลงรอบก่อน
+              // เลื่อนฐานกล้องลง 50% ของระดับความสูงเริ่มต้นในเซสชัน
               const offsetY = (1 - this.data.factor) * 1.0;
               const transform = new XRRigidTransform({ x: 0, y: offsetY, z: 0 });
               renderer.xr.setReferenceSpace(refSpace.getOffsetReferenceSpace(transform));
@@ -530,7 +530,7 @@
       <a-light type="ambient" intensity="0.35" color="#FFFFFF"></a-light>
       <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
 
-      <a-entity id="rig" xr-input-switcher xr-camera-height-scale="factor: 0.6; desktopY: -0.45" position="0 -0.4 0">
+      <a-entity id="rig" xr-input-switcher xr-camera-height-scale="factor: 0.5; desktopY: -0.5" position="0 -0.5 0">
         <a-camera position="0 0 0"></a-camera>
 
         <a-entity
