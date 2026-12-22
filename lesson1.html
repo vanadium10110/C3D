@@ -5,6 +5,110 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Thermo 1300 Series A2 - Lesson 1: Startup & Shutdown Sequence</title>
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+    <style>
+      .lesson-hud {
+        position: fixed;
+        top: calc(14px + env(safe-area-inset-top, 0px));
+        left: calc(14px + env(safe-area-inset-left, 0px));
+        z-index: 9998;
+        max-width: 380px;
+        padding: 12px 16px;
+        border-radius: 14px;
+        background: rgba(16, 32, 39, 0.9);
+        color: #ffffff;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+        border: 1px solid rgba(128, 216, 255, 0.28);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+        backdrop-filter: blur(6px);
+      }
+
+      .lesson-badge {
+        display: inline-block;
+        padding: 2px 10px;
+        border-radius: 999px;
+        background: rgba(3, 169, 244, 0.22);
+        color: #80d8ff;
+        font-size: 11px;
+        font-weight: 700;
+        margin-bottom: 6px;
+      }
+
+      .lesson-hud h1 {
+        margin: 0 0 6px;
+        font-size: 15px;
+        font-weight: 700;
+      }
+
+      .lesson-hint {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #e0f7fa;
+      }
+
+      .lesson-actions {
+        position: fixed;
+        top: calc(14px + env(safe-area-inset-top, 0px));
+        right: calc(14px + env(safe-area-inset-right, 0px));
+        z-index: 9998;
+        display: flex;
+        gap: 8px;
+      }
+
+      .action-btn {
+        padding: 10px 14px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 12px;
+        background: rgba(16, 32, 39, 0.9);
+        color: #ffffff;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        backdrop-filter: blur(6px);
+        transition: background 0.15s ease, transform 0.15s ease;
+      }
+
+      .action-btn:hover {
+        background: #1976d2;
+        transform: translateY(-1px);
+      }
+
+      .home-nav-bar {
+        position: fixed;
+        left: 50%;
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%);
+        z-index: 9999;
+      }
+
+      .home-nav-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: 999px;
+        background: rgba(16, 32, 39, 0.9);
+        color: #ffffff;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+        backdrop-filter: blur(6px);
+        transition: transform 0.15s ease, background 0.15s ease;
+      }
+
+      .home-nav-btn:hover {
+        background: #1976d2;
+        transform: translateY(-2px);
+      }
+
+      .xr-hidden {
+        display: none !important;
+      }
+    </style>
     <script>
       AFRAME.registerComponent('xr-camera-height-scale', {
         schema: {
@@ -266,6 +370,17 @@
           const btnFan = document.querySelector('#btn-fan');
           const btnSash = document.querySelector('#btn-sash');
 
+          const lessonHint = document.querySelector('#lesson-hint');
+          const btnRestart2D = document.querySelector('#btn-restart-lesson');
+          const homeNavBar = document.querySelector('#home-nav-bar');
+          const lessonHud = document.querySelector('#lesson-hud');
+          const lessonActions = document.querySelector('#lesson-actions');
+
+          // 3D UI สำหรับโหมด VR
+          const vrLessonUi = document.querySelector('#vr-lesson-ui');
+          const vrBtnHome = document.querySelector('#vr-btn-home');
+          const vrBtnRestart = document.querySelector('#vr-btn-restart');
+
           let fanOn = false;
           let sashOpen = false;
           let ledOn = false;
@@ -275,11 +390,120 @@
           let startupDelayTimerId = null;
           let uvTimerId = null;
 
-          function clearStartupDelayTimer() {
+          // Web Audio API: เสียง Blower ของตู้ BSC
+          let audioCtx = null;
+          let blowerGain = null;
+          let blowerFilter = null;
+          let blowerHumOsc = null;
+          let blowerHumGain = null;
+
+          function ensureBlowerAudio() {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return null;
+
+            if (!audioCtx) {
+              audioCtx = new AudioContextClass();
+
+              const bufferSize = audioCtx.sampleRate * 3;
+              const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+              const data = noiseBuffer.getChannelData(0);
+              let lastOut = 0;
+              for (let i = 0; i < bufferSize; i++) {
+                const white = Math.random() * 2 - 1;
+                data[i] = (lastOut + 0.04 * white) / 1.04;
+                lastOut = data[i];
+                data[i] *= 2.8;
+              }
+
+              const noiseSource = audioCtx.createBufferSource();
+              noiseSource.buffer = noiseBuffer;
+              noiseSource.loop = true;
+
+              blowerFilter = audioCtx.createBiquadFilter();
+              blowerFilter.type = 'bandpass';
+              blowerFilter.frequency.value = 180;
+              blowerFilter.Q.value = 0.7;
+
+              const airShelf = audioCtx.createBiquadFilter();
+              airShelf.type = 'lowpass';
+              airShelf.frequency.value = 950;
+
+              blowerGain = audioCtx.createGain();
+              blowerGain.gain.value = 0.0001;
+
+              noiseSource.connect(blowerFilter);
+              blowerFilter.connect(airShelf);
+              airShelf.connect(blowerGain);
+              blowerGain.connect(audioCtx.destination);
+              noiseSource.start();
+
+              blowerHumOsc = audioCtx.createOscillator();
+              blowerHumOsc.type = 'triangle';
+              blowerHumOsc.frequency.value = 55;
+
+              blowerHumGain = audioCtx.createGain();
+              blowerHumGain.gain.value = 0.0001;
+
+              blowerHumOsc.connect(blowerHumGain);
+              blowerHumGain.connect(audioCtx.destination);
+              blowerHumOsc.start();
+            }
+
+            if (audioCtx.state === 'suspended') {
+              audioCtx.resume().catch(function () {});
+            }
+            return audioCtx;
+          }
+
+          function setBlowerSound(on, immediate) {
+            const ctx = ensureBlowerAudio();
+            if (!ctx || !blowerGain || !blowerFilter || !blowerHumOsc || !blowerHumGain) return;
+
+            const now = ctx.currentTime;
+            blowerGain.gain.cancelScheduledValues(now);
+            blowerFilter.frequency.cancelScheduledValues(now);
+            blowerHumGain.gain.cancelScheduledValues(now);
+            blowerHumOsc.frequency.cancelScheduledValues(now);
+
+            if (on) {
+              if (immediate) {
+                blowerGain.gain.setValueAtTime(0.14, now);
+                blowerFilter.frequency.setValueAtTime(340, now);
+                blowerHumGain.gain.setValueAtTime(0.022, now);
+                blowerHumOsc.frequency.setValueAtTime(108, now);
+              } else {
+                blowerGain.gain.setValueAtTime(Math.max(0.0001, blowerGain.gain.value), now);
+                blowerGain.gain.exponentialRampToValueAtTime(0.14, now + 1.2);
+                blowerFilter.frequency.setValueAtTime(Math.max(90, blowerFilter.frequency.value), now);
+                blowerFilter.frequency.exponentialRampToValueAtTime(340, now + 1.3);
+                blowerHumGain.gain.setValueAtTime(Math.max(0.0001, blowerHumGain.gain.value), now);
+                blowerHumGain.gain.exponentialRampToValueAtTime(0.022, now + 1.2);
+                blowerHumOsc.frequency.setValueAtTime(Math.max(30, blowerHumOsc.frequency.value), now);
+                blowerHumOsc.frequency.exponentialRampToValueAtTime(108, now + 1.3);
+              }
+            } else {
+              blowerGain.gain.setValueAtTime(Math.max(0.0001, blowerGain.gain.value), now);
+              blowerGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+              blowerFilter.frequency.exponentialRampToValueAtTime(110, now + 0.8);
+              blowerHumGain.gain.setValueAtTime(Math.max(0.0001, blowerHumGain.gain.value), now);
+              blowerHumGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
+              blowerHumOsc.frequency.exponentialRampToValueAtTime(42, now + 0.8);
+            }
+          }
+
+          function clearTimers() {
             if (startupDelayTimerId) {
               clearTimeout(startupDelayTimerId);
               startupDelayTimerId = null;
             }
+            if (uvTimerId) {
+              clearTimeout(uvTimerId);
+              uvTimerId = null;
+            }
+          }
+
+          function setHint(text) {
+            if (lessonHint) lessonHint.textContent = text;
           }
 
           function setSashVisual(open) {
@@ -375,31 +599,58 @@
             }
           }
 
+          function resetLesson() {
+            clearTimers();
+            fanOn = false;
+            sashOpen = false;
+            ledOn = false;
+            uvOn = false;
+            startupStabilized = false;
+            uv30MinDone = false;
+
+            if (bannerBoard) bannerBoard.setAttribute('visible', false);
+            setFanVisual(false);
+            setSashVisual(false);
+            setLedVisual(false);
+            setUvVisual(false);
+            setBlowerSound(false, false);
+
+            updateStatus('START STEP 1:\nTouch FAN to open\n(1.FAN 2.SASH 3.LED)', '#80D8FF');
+            setHint('คำแนะนำเปิดตู้: 1. กด FAN → 2. ยก SASH → 3. เปิด LED (รอทรงตัว 5 วิ) | ปิดตู้: ปิด SASH → ปิด LED → เปิด UV → ครบ 30 นาที → ปิด FAN');
+          }
+
           if (btnFan) {
             btnFan.addEventListener('click', function () {
+              ensureBlowerAudio();
               if (!fanOn) {
                 uv30MinDone = false;
                 startupStabilized = false;
-                clearStartupDelayTimer();
+                clearTimers();
                 if (bannerBoard) bannerBoard.setAttribute('visible', false);
                 fanOn = true;
                 setFanVisual(true);
+                setBlowerSound(true, false);
                 updateStatus('OPEN STEP 1: FAN ON\nNext (2): Raise SASH', '#80D8FF');
+                setHint('เปิด FAN สำเร็จ (ได้ยินเสียงโบลเวอร์) ขั้นตอนถัดไป: กด SASH เพื่อยกบานกระจก');
               } else {
                 if (sashOpen) {
                   updateStatus('SHUTDOWN:\nClose SASH first\n(Step 1)', '#FFEB3B');
+                  setHint('คำใบ้ปิดตู้: ต้องปิดกระจกบานหน้า (SASH) ก่อนปิดพัดลม');
                   return;
                 }
                 if (ledOn) {
                   updateStatus('SHUTDOWN:\nTurn OFF LED first\n(Step 2)', '#FFEB3B');
+                  setHint('คำใบ้ปิดตู้: ปิดไฟ LED ก่อนเปิด UV และปิดพัดลม');
                   return;
                 }
                 if (!uvOn) {
                   updateStatus('SHUTDOWN:\nTurn ON UV first\n(Step 3)', '#FFEB3B');
+                  setHint('คำใบ้ปิดตู้: เปิดไฟ UV ฆ่าเชื้อให้ครบก่อนปิดพัดลม');
                   return;
                 }
                 if (!uv30MinDone) {
                   updateStatus('WAIT 30 MIN UV!\nTouch 30M DONE sign\nbefore FAN OFF', '#FFEB3B');
+                  setHint('คำใบ้: รอ UV ครบ 30 นาที หรือกดป้าย "30 MIN DONE" เพื่อจำลองเวลาผ่านไป');
                   return;
                 }
 
@@ -407,85 +658,102 @@
                 setUvVisual(false);
                 fanOn = false;
                 startupStabilized = false;
-                clearStartupDelayTimer();
+                clearTimers();
                 setFanVisual(false);
+                setBlowerSound(false, false);
                 if (bannerBoard) bannerBoard.setAttribute('visible', false);
                 updateStatus('SHUTDOWN COMPLETE\nCabinet is OFF', '#69F0AE');
+                setHint('ปิดตู้สมบูรณ์แล้ว! กด "เริ่มใหม่" หากต้องการฝึกซ้ำ');
               }
             });
           }
 
           if (btnSash) {
             btnSash.addEventListener('click', function () {
+              ensureBlowerAudio();
               if (!sashOpen) {
                 if (!fanOn) {
                   updateStatus('OPEN STEP 1:\nTurn ON FAN\nbefore SASH!', '#FFEB3B');
+                  setHint('คำใบ้เปิดตู้: เปิดพัดลม (FAN) ก่อนยกบานกระจก');
                   return;
                 }
                 if (uvOn) {
                   updateStatus('WARNING:\nTurn OFF UV\nbefore opening SASH!', '#FFEB3B');
+                  setHint('คำเตือน: ปิดไฟ UV ก่อนยกบานกระจกเสมอ');
                   return;
                 }
                 sashOpen = true;
                 setSashVisual(true);
                 updateStatus('OPEN STEP 2: SASH UP\nNext (3): Turn ON LED', '#80D8FF');
+                setHint('ยกกระจกขึ้นแล้ว ขั้นตอนถัดไป: กด LED เพื่อเปิดไฟส่องสว่าง');
               } else {
                 if (uvOn) {
                   updateStatus('WARNING:\nTurn OFF UV\nbefore moving SASH!', '#FFEB3B');
+                  setHint('คำเตือน: ปิดไฟ UV ก่อนเลื่อนบานกระจก');
                   return;
                 }
-                clearStartupDelayTimer();
+                clearTimers();
                 startupStabilized = false;
                 sashOpen = false;
                 setSashVisual(false);
                 updateStatus('SHUTDOWN STEP 1:\nSASH CLOSED\nNext (2): LED OFF', '#80D8FF');
+                setHint('ปิดบานกระจกแล้ว ขั้นตอนถัดไป: กด LED เพื่อปิดไฟส่องสว่าง');
               }
             });
           }
 
           if (btnLed) {
             btnLed.addEventListener('click', function () {
+              ensureBlowerAudio();
               if (!ledOn) {
                 if (!fanOn || !sashOpen) {
                   updateStatus('OPEN ORDER:\n1.FAN ON -> 2.SASH UP\n-> 3.LED ON', '#FFEB3B');
+                  setHint('คำใบ้เปิดตู้: ทำตามลำดับ 1. FAN → 2. SASH → 3. LED');
                   return;
                 }
                 ledOn = true;
                 startupStabilized = false;
                 setLedVisual(true);
                 updateStatus('ALL ON: WAIT\nSTABILIZING...\nBEFORE READY', '#FFB300');
+                setHint('เปิดครบ 3 ขั้นตอนแล้ว กำลังรอระบบลมทรงตัว (~5 วินาที) ก่อนพร้อมใช้งาน');
 
-                clearStartupDelayTimer();
+                clearTimers();
                 startupDelayTimerId = setTimeout(function () {
                   startupDelayTimerId = null;
                   if (fanOn && sashOpen && ledOn && !uvOn) {
                     startupStabilized = true;
                     updateStatus('READY TO WORK!', '#69F0AE');
+                    setHint('ตู้พร้อมใช้งาน! เมื่อทำงานเสร็จให้เริ่มปิดตู้: ปิด SASH → ปิด LED → เปิด UV');
                   }
                 }, 5000);
               } else {
                 if (sashOpen) {
                   updateStatus('SHUTDOWN STEP 1:\nClose SASH before\nturning OFF LED!', '#FFEB3B');
+                  setHint('คำใบ้ปิดตู้: ปิดบานกระจก (SASH) ก่อนปิดไฟ LED');
                   return;
                 }
-                clearStartupDelayTimer();
+                clearTimers();
                 startupStabilized = false;
                 ledOn = false;
                 setLedVisual(false);
                 updateStatus('SHUTDOWN STEP 2:\nLED OFF\nNext (3): UV ON', '#80D8FF');
+                setHint('ปิด LED แล้ว ขั้นตอนถัดไป: กด UV เพื่อเปิดไฟฆ่าเชื้อ 30 นาที');
               }
             });
           }
 
           if (btnUv) {
             btnUv.addEventListener('click', function () {
+              ensureBlowerAudio();
               if (!uvOn) {
                 if (sashOpen) {
                   updateStatus('SHUTDOWN STEP 1:\nClose SASH\nbefore UV!', '#FFEB3B');
+                  setHint('คำใบ้ปิดตู้: ปิดบานกระจก (SASH) ก่อนเปิด UV');
                   return;
                 }
                 if (ledOn) {
                   updateStatus('SHUTDOWN STEP 2:\nTurn OFF LED\nbefore UV!', '#FFEB3B');
+                  setHint('คำใบ้ปิดตู้: ปิดไฟ LED ก่อนเปิด UV');
                   return;
                 }
 
@@ -494,6 +762,7 @@
                 setUvVisual(true);
                 show30MinBanner(false);
                 updateStatus();
+                setHint('กำลังฆ่าเชื้อด้วย UV (30 นาที) กดป้าย "30 MIN DONE" เพื่อจำลองครบเวลา แล้วค่อยปิด FAN');
 
                 if (uvTimerId) clearTimeout(uvTimerId);
                 uvTimerId = setTimeout(function () {
@@ -510,20 +779,65 @@
                 setUvVisual(false);
                 if (bannerBoard) bannerBoard.setAttribute('visible', false);
                 updateStatus('UV TURNED OFF', '#80D8FF');
+                setHint('ปิดไฟ UV แล้ว หากต้องการปิดตู้สมบูรณ์ให้เปิด UV ใหม่จนครบ 30 นาทีแล้วกด FAN');
               }
             });
           }
 
           if (btnComplete30m) {
             btnComplete30m.addEventListener('click', function () {
+              ensureBlowerAudio();
               if (!uvOn) {
                 updateStatus('Turn ON UV first\n(Shutdown Step 3)', '#FFEB3B');
+                setHint('คำใบ้: เปิดไฟ UV ก่อน แล้วค่อยกดจำลองครบ 30 นาที');
                 return;
               }
               uv30MinDone = true;
               if (uvTimerId) clearTimeout(uvTimerId);
               show30MinBanner(true);
               updateStatus();
+              setHint('ครบ 30 นาทีแล้ว กด FAN เพื่อปิดโบลเวอร์และจบขั้นตอนการปิดตู้');
+            });
+          }
+
+          if (btnRestart2D) {
+            btnRestart2D.addEventListener('click', function () {
+              resetLesson();
+            });
+          }
+
+          function bindVrButton(el, handler) {
+            if (!el) return;
+            const targets = [el, el.querySelector('a-plane')].filter(Boolean);
+            targets.forEach(function (t) {
+              ['click', 'mousedown', 'triggerdown'].forEach(function (evName) {
+                t.addEventListener(evName, function (evt) {
+                  if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
+                  handler();
+                });
+              });
+            });
+          }
+
+          bindVrButton(vrBtnRestart, resetLesson);
+          bindVrButton(vrBtnHome, function () {
+            window.location.href = 'index.html';
+          });
+
+          const sceneEl = this.el.sceneEl;
+          if (sceneEl) {
+            sceneEl.addEventListener('enter-vr', function () {
+              if (lessonHud) lessonHud.classList.add('xr-hidden');
+              if (lessonActions) lessonActions.classList.add('xr-hidden');
+              if (homeNavBar) homeNavBar.classList.add('xr-hidden');
+              if (vrLessonUi) vrLessonUi.setAttribute('visible', true);
+              if (fanOn) setBlowerSound(true, true);
+            });
+            sceneEl.addEventListener('exit-vr', function () {
+              if (lessonHud) lessonHud.classList.remove('xr-hidden');
+              if (lessonActions) lessonActions.classList.remove('xr-hidden');
+              if (homeNavBar) homeNavBar.classList.remove('xr-hidden');
+              if (vrLessonUi) vrLessonUi.setAttribute('visible', false);
             });
           }
 
@@ -537,6 +851,18 @@
     </script>
   </head>
   <body>
+    <aside id="lesson-hud" class="lesson-hud" aria-label="คำแนะนำบทเรียน">
+      <div class="lesson-badge">LESSON 1 • GUIDED PRACTICE</div>
+      <h1>Startup &amp; Shutdown Sequence</h1>
+      <p id="lesson-hint" class="lesson-hint">
+        คำแนะนำเปิดตู้: 1. กด FAN → 2. ยก SASH → 3. เปิด LED (รอทรงตัว 5 วิ) | ปิดตู้: ปิด SASH → ปิด LED → เปิด UV → ครบ 30 นาที → ปิด FAN (ไม่จำกัดเวลา ไม่หักคะแนน)
+      </p>
+    </aside>
+
+    <div id="lesson-actions" class="lesson-actions">
+      <button id="btn-restart-lesson" type="button" class="action-btn">เริ่มใหม่</button>
+    </div>
+
     <a-scene
       hand-tip-tracker="offsetY: 0"
       cursor="rayOrigin: mouse"
@@ -549,7 +875,34 @@
       <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
 
       <a-entity id="rig" xr-input-switcher xr-camera-height-scale="factor: 0.5; desktopY: -0.5" position="0 -0.5 0">
-        <a-camera position="0 0 0"></a-camera>
+        <a-camera position="0 0 0">
+          <!-- 3D UI ติดหน้ากล้องเฉพาะโหมด VR -->
+          <a-entity id="vr-lesson-ui" visible="false" position="0 -0.22 -1.05" scale="0.42 0.42 0.42">
+            <a-entity id="vr-btn-home" position="-0.30 0.08 0">
+              <a-plane
+                class="clickable"
+                finger-poke-collider
+                width="0.48"
+                height="0.095"
+                color="#102027"
+                material="opacity: 0.92; transparent: true; side: double;"
+              ></a-plane>
+              <a-text value="<- BACK TO MENU" align="center" position="0 0 0.015" width="0.82" color="#FFFFFF" raycastable="false"></a-text>
+            </a-entity>
+
+            <a-entity id="vr-btn-restart" position="0.24 0.08 0">
+              <a-plane
+                class="clickable"
+                finger-poke-collider
+                width="0.38"
+                height="0.095"
+                color="#1976D2"
+                material="opacity: 0.95; transparent: true; side: double;"
+              ></a-plane>
+              <a-text value="RESTART" align="center" position="0 0 0.015" width="0.82" color="#FFFFFF" raycastable="false"></a-text>
+            </a-entity>
+          </a-entity>
+        </a-camera>
 
         <a-entity
           id="left-laser"
@@ -691,5 +1044,9 @@
         </a-entity>
       </a-entity>
     </a-scene>
+
+    <nav id="home-nav-bar" class="home-nav-bar" aria-label="นำทางกลับเมนูหลัก">
+      <a href="index.html" class="home-nav-btn">← กลับเมนูหลัก</a>
+    </nav>
   </body>
 </html>
