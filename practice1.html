@@ -260,7 +260,7 @@
 
               resultTitle.textContent = title;
               resultDesc.textContent = desc;
-              resultOverlay.classList.remove('is-hidden');
+              if (!inVR) resultOverlay.classList.remove('is-hidden');
             }
 
             if (vrResultPanel && vrResultTitle && vrResultDesc) {
@@ -295,9 +295,18 @@
             practiceEnded = false;
 
             if (workSurface) workSurface.setAttribute('color', '#546E7A');
-            if (glovesItem) glovesItem.setAttribute('position', glovesRestPos);
-            if (wipeCloth) wipeCloth.setAttribute('position', wipeRestPos);
-            if (sprayBottle) sprayBottle.setAttribute('rotation', '0 0 0');
+            if (glovesItem) {
+              glovesItem.removeAttribute('animation__don');
+              glovesItem.setAttribute('position', glovesRestPos);
+            }
+            if (wipeCloth) {
+              wipeCloth.removeAttribute('animation__wipe');
+              wipeCloth.setAttribute('position', wipeRestPos);
+            }
+            if (sprayBottle) {
+              sprayBottle.removeAttribute('animation__tilt');
+              sprayBottle.setAttribute('rotation', '0 0 0');
+            }
             if (sprayMist) sprayMist.setAttribute('visible', false);
 
             if (resultOverlay) resultOverlay.classList.add('is-hidden');
@@ -477,6 +486,7 @@
                 `property: position; from: ${glovesRestPos}; to: 1.65 1.02 0.44; dur: 350; dir: alternate; loop: 1; easing: easeInOutQuad`
               );
               setTimeout(function () {
+                if (!gloved) return;
                 glovesItem.setAttribute('position', glovesRestPos);
               }, 720);
             }
@@ -530,6 +540,7 @@
                 `property: position; from: ${wipeRestPos}; to: -0.85 0.90 -0.10; dur: 2400; dir: alternate; loop: 1; easing: easeInOutSine`
               );
               setTimeout(function () {
+                if (!cleaned) return;
                 wipeCloth.setAttribute('position', wipeRestPos);
               }, 4850);
             }
@@ -673,19 +684,21 @@
             });
           }
 
-          if (vrBtnRestart) {
-            vrBtnRestart.addEventListener('click', function (evt) {
-              evt.stopPropagation();
-              resetPractice();
+          function bindVrButton(el, handler) {
+            if (!el) return;
+            const targets = [el, ...el.querySelectorAll('.clickable, a-plane')];
+            targets.forEach(function (t) {
+              t.addEventListener('click', function (evt) {
+                evt.stopPropagation();
+                handler();
+              });
             });
           }
 
-          if (vrBtnHome) {
-            vrBtnHome.addEventListener('click', function (evt) {
-              evt.stopPropagation();
-              window.location.href = 'index.html';
-            });
-          }
+          bindVrButton(vrBtnRestart, resetPractice);
+          bindVrButton(vrBtnHome, function () {
+            window.location.href = 'index.html';
+          });
 
           const sceneEl = this.el.sceneEl;
           const homeNavBar = document.querySelector('#home-nav-bar');
@@ -694,6 +707,7 @@
               inVR = true;
               if (homeNavBar) homeNavBar.classList.add('xr-hidden');
               if (scoreHud) scoreHud.classList.add('xr-hidden');
+              if (resultOverlay) resultOverlay.classList.add('is-hidden');
               if (vrUiRoot) vrUiRoot.setAttribute('visible', true);
               if (vrResultPanel && practiceEnded) vrResultPanel.setAttribute('visible', true);
               dismissStartOverlay();
@@ -704,6 +718,7 @@
               if (homeNavBar) homeNavBar.classList.remove('xr-hidden');
               if (scoreHud) scoreHud.classList.remove('xr-hidden');
               if (vrUiRoot) vrUiRoot.setAttribute('visible', false);
+              if (resultOverlay && practiceEnded) resultOverlay.classList.remove('is-hidden');
             });
           }
 
@@ -749,10 +764,10 @@
       <a-entity laser-controls="hand: right" raycaster="objects: .clickable"></a-entity>
       <a-entity laser-controls="hand: left" raycaster="objects: .clickable"></a-entity>
 
-      <!-- 3D UI เฉพาะโหมด VR: ย่อสเกลและฟอนต์ให้พอดีสายตา -->
+      <!-- 3D UI เฉพาะโหมด VR -->
       <a-entity id="vr-ui-root" visible="false" position="0.25 0.98 0.20" scale="0.42 0.42 0.42">
         <a-entity id="vr-btn-home" class="clickable" position="0 0.08 0">
-          <a-plane width="0.52" height="0.095" color="#102027" material="opacity: 0.92; transparent: true;"></a-plane>
+          <a-plane class="clickable" width="0.52" height="0.095" color="#102027" material="opacity: 0.92; transparent: true;"></a-plane>
           <a-text value="<- BACK TO MENU" align="center" position="0 0 0.01" width="0.85" color="#FFFFFF"></a-text>
         </a-entity>
 
@@ -761,7 +776,7 @@
           <a-text id="vr-result-title" value="FAIL" align="center" position="0 0.08 0.01" width="1.25" color="#FF5252"></a-text>
           <a-text id="vr-result-desc" value="" align="center" position="0 -0.01 0.01" width="0.95" color="#CFD8DC"></a-text>
           <a-entity id="vr-btn-restart" class="clickable" position="0 -0.10 0.01">
-            <a-plane width="0.38" height="0.075" color="#1976D2"></a-plane>
+            <a-plane class="clickable" width="0.38" height="0.075" color="#1976D2"></a-plane>
             <a-text value="RESTART" align="center" position="0 0 0.01" width="0.85" color="#FFFFFF"></a-text>
           </a-entity>
         </a-entity>
