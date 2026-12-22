@@ -6,6 +6,81 @@
     <title>Thermo 1300 Series A2 - Lesson 2: Cleaning & Disinfection</title>
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
     <style>
+      .start-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(13, 31, 45, 0.72);
+        backdrop-filter: blur(6px);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+        transition: opacity 0.25s ease;
+      }
+
+      .start-overlay.is-hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .start-card {
+        width: 100%;
+        max-width: 420px;
+        padding: 28px 24px;
+        border-radius: 18px;
+        background: rgba(16, 32, 39, 0.95);
+        color: #ffffff;
+        text-align: center;
+        border: 1px solid rgba(128, 216, 255, 0.28);
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.35);
+      }
+
+      .start-badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: rgba(3, 169, 244, 0.2);
+        color: #80d8ff;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        margin-bottom: 12px;
+      }
+
+      .start-card h1 {
+        margin: 0 0 8px;
+        font-size: 22px;
+        font-weight: 700;
+      }
+
+      .start-card p {
+        margin: 0 0 22px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #cfd8dc;
+      }
+
+      .start-btn {
+        width: 100%;
+        padding: 14px 20px;
+        border: 0;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #03a9f4, #1976d2);
+        color: #ffffff;
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 8px 20px rgba(25, 118, 210, 0.4);
+        transition: transform 0.15s ease, filter 0.15s ease;
+      }
+
+      .start-btn:hover {
+        filter: brightness(1.06);
+        transform: translateY(-1px);
+      }
+
       .home-nav-bar {
         position: fixed;
         left: 50%;
@@ -65,6 +140,9 @@
           const btnFan = document.querySelector('#btn-fan');
           const btnSash = document.querySelector('#btn-sash');
 
+          const startOverlay = document.querySelector('#start-overlay');
+          const btnStartPractice = document.querySelector('#btn-start-practice');
+
           const glovesRestPos = '1.65 0.945 0.44';
           const wipeRestPos = '1.86 0.945 0.14';
 
@@ -83,7 +161,6 @@
           let blowerFilter = null;
           let blowerHumOsc = null;
           let blowerHumGain = null;
-          let audioUnlocked = false;
 
           function ensureBlowerAudio() {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -138,12 +215,7 @@
             }
 
             if (audioCtx.state === 'suspended') {
-              audioCtx.resume().then(function () {
-                audioUnlocked = true;
-                if (fanOn) setBlowerSound(true, true);
-              }).catch(function () {});
-            } else if (audioCtx.state === 'running') {
-              audioUnlocked = true;
+              audioCtx.resume().catch(function () {});
             }
             return audioCtx;
           }
@@ -434,29 +506,35 @@
             });
           }
 
-          // พยายามเริ่มเสียง blower ทันทีตั้งแต่เปิดหน้า (ถ้าเบราว์เซอร์อนุญาต)
-          if (fanOn) {
-            setBlowerSound(true, true);
+          function dismissStartOverlay() {
+            if (startOverlay) {
+              startOverlay.classList.add('is-hidden');
+              setTimeout(function () {
+                startOverlay.style.display = 'none';
+              }, 260);
+            }
           }
 
-          // Fallback ปลดล็อกเฉพาะกรณีเบราว์เซอร์บล็อก autoplay ไว้ตอนแรก
-          function unlockOnce() {
-            if (audioUnlocked) return;
-            ensureBlowerAudio();
-            if (fanOn) setBlowerSound(true, true);
+          if (btnStartPractice) {
+            btnStartPractice.addEventListener('click', function () {
+              const ctx = ensureBlowerAudio();
+              if (ctx && ctx.state === 'suspended') {
+                ctx.resume().then(function () {
+                  if (fanOn) setBlowerSound(true, true);
+                }).catch(function () {});
+              } else if (fanOn) {
+                setBlowerSound(true, true);
+              }
+              dismissStartOverlay();
+            });
           }
-          ['pointerdown', 'touchstart', 'keydown'].forEach(function (evName) {
-            window.addEventListener(evName, unlockOnce, { once: true, capture: true });
-          });
 
           const sceneEl = this.el.sceneEl;
           const homeNavBar = document.querySelector('#home-nav-bar');
           if (sceneEl) {
-            sceneEl.addEventListener('loaded', function () {
-              if (fanOn) setBlowerSound(true, true);
-            });
             sceneEl.addEventListener('enter-vr', function () {
               if (homeNavBar) homeNavBar.classList.add('xr-hidden');
+              dismissStartOverlay();
               if (fanOn) setBlowerSound(true, true);
             });
             sceneEl.addEventListener('exit-vr', function () {
@@ -470,6 +548,15 @@
     </script>
   </head>
   <body>
+    <div id="start-overlay" class="start-overlay" role="dialog" aria-modal="true" aria-labelledby="start-title">
+      <div class="start-card">
+        <div class="start-badge">LESSON 2 • BLOWER ACTIVE</div>
+        <h1 id="start-title">พร้อมเริ่มการฝึกปฏิบัติ</h1>
+        <p>ตู้ BSC เริ่มต้นในสถานะพัดลม (FAN) ทำงานอยู่ กดปุ่มด้านล่างเพื่อเปิดเสียงโบลเวอร์และเข้าสู่ฉาก</p>
+        <button id="btn-start-practice" type="button" class="start-btn">กดเพื่อเริ่มการฝึก</button>
+      </div>
+    </div>
+
     <a-scene cursor="rayOrigin: mouse" raycaster="objects: .clickable">
       <a-sky color="#E8EEF2"></a-sky>
 
