@@ -89,45 +89,6 @@
         transform: translateY(-1px);
       }
 
-      .home-nav-bar {
-        position: fixed;
-        left: 50%;
-        bottom: calc(-26px + env(safe-area-inset-bottom, 0px));
-        transform: translateX(-50%) scale(0.86);
-        opacity: 0.72;
-        z-index: 9999;
-        transition: bottom 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
-      }
-
-      .home-nav-bar:hover {
-        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-        transform: translateX(-50%) scale(1);
-        opacity: 1;
-      }
-
-      .home-nav-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 10px 18px;
-        border-radius: 999px;
-        background: rgba(16, 32, 39, 0.9);
-        color: #ffffff;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
-        font-size: 14px;
-        font-weight: 600;
-        text-decoration: none;
-        border: 1px solid rgba(255, 255, 255, 0.22);
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
-        backdrop-filter: blur(6px);
-        transition: transform 0.15s ease, background 0.15s ease;
-      }
-
-      .home-nav-btn:hover {
-        background: #1976d2;
-        transform: translateY(-2px);
-      }
-
       .xr-hidden {
         display: none !important;
       }
@@ -409,7 +370,6 @@
           const lessonHint = document.querySelector('#lesson-hint');
           const progressFill = document.querySelector('#sash-progress-fill');
           const btnRestart2D = document.querySelector('#btn-restart-lesson');
-          const homeNavBar = document.querySelector('#home-nav-bar');
           const lessonHud = document.querySelector('#lesson-hud');
           const lessonActions = document.querySelector('#lesson-actions');
 
@@ -433,7 +393,6 @@
           let startupDelayTimerId = null;
           let uvTimerId = null;
 
-          // Manual sash drag state (Hand tracking / Laser trigger / Mouse drag)
           let draggingHandIndex = -1;
           let grabStartHandY = 0;
           let grabStartLift = 0;
@@ -444,7 +403,6 @@
           const handleWorldPos = new THREE.Vector3();
           const unitScale = new THREE.Vector3(1, 1, 1);
 
-          // Web Audio API: เสียง Blower ของตู้ BSC + เสียงยืนยันยกกระจกถึงเป้า
           let audioCtx = null;
           let blowerGain = null;
           let blowerFilter = null;
@@ -880,7 +838,6 @@
             });
           }
 
-          // Mouse & Laser drag listeners for manual sash lifting
           if (sashGrabZone) {
             sashGrabZone.addEventListener('mousedown', function (e) {
               ensureBlowerAudio();
@@ -1026,7 +983,6 @@
             sceneEl.addEventListener('enter-vr', function () {
               if (lessonHud) lessonHud.classList.add('xr-hidden');
               if (lessonActions) lessonActions.classList.add('xr-hidden');
-              if (homeNavBar) homeNavBar.classList.add('xr-hidden');
               placeVrUiFixedOnce();
               if (vrLessonUi) vrLessonUi.setAttribute('visible', true);
               if (fanOn) setBlowerSound(true, true);
@@ -1034,7 +990,6 @@
             sceneEl.addEventListener('exit-vr', function () {
               if (lessonHud) lessonHud.classList.remove('xr-hidden');
               if (lessonActions) lessonActions.classList.remove('xr-hidden');
-              if (homeNavBar) homeNavBar.classList.remove('xr-hidden');
               if (vrLessonUi) vrLessonUi.setAttribute('visible', false);
             });
           }
@@ -1125,7 +1080,6 @@
       <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
 
       <a-entity id="bsc-unit" bsc-lesson1-controller position="0 0.4 -0.725" scale="0.441 0.63 0.42">
-        <!-- ขาตั้งโครงเหล็กสีขาว 4 ขา -->
         <a-box position="-1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
         <a-box position="1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
         <a-box position="-1.20 0.41 -0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
@@ -1136,34 +1090,28 @@
         <a-box position="1.20 0.72 0" width="0.045" height="0.05" depth="0.66" color="#ECEFF1"></a-box>
         <a-box position="0 0.32 -0.33" width="2.40" height="0.06" depth="0.045" color="#E0E5E8"></a-box>
 
-        <!-- พื้นโต๊ะทำงานสเตนเลส -->
         <a-box position="0 0.85 0" width="2.54" height="0.06" depth="0.80" color="#546E7A" material="metalness: 0.35; roughness: 0.45;"></a-box>
         <a-box position="0 0.882 0.33" width="2.42" height="0.01" depth="0.08" color="#37474F"></a-box>
         <a-box position="0 0.882 -0.32" width="2.42" height="0.01" depth="0.06" color="#37474F"></a-box>
 
-        <!-- ผนังด้านหลังและด้านข้าง -->
         <a-box position="0 1.34 -0.38" width="2.54" height="0.92" depth="0.04" color="#B3E5FC"></a-box>
         <a-box position="-1.25 1.34 0" width="0.04" height="0.92" depth="0.80" color="#81D4FA"></a-box>
         <a-box position="1.25 1.34 0" width="0.04" height="0.92" depth="0.80" color="#81D4FA"></a-box>
         <a-box position="-1.275 1.60 0" width="0.015" height="1.44" depth="0.80" color="#F5F7F8"></a-box>
         <a-box position="1.275 1.60 0" width="0.015" height="1.44" depth="0.80" color="#F5F7F8"></a-box>
 
-        <!-- ขอบสีฟ้าด้านหน้าซ้าย-ขวา -->
         <a-box position="-1.25 1.34 0.395" width="0.055" height="0.94" depth="0.04" color="#2196F3"></a-box>
         <a-box position="1.25 1.34 0.395" width="0.055" height="0.94" depth="0.04" color="#2196F3"></a-box>
 
-        <!-- เต้ารับปลั๊กไฟ -->
         <a-box position="-0.75 1.08 -0.355" width="0.18" height="0.10" depth="0.025" color="#263238"></a-box>
         <a-box position="0.75 1.08 -0.355" width="0.18" height="0.10" depth="0.025" color="#263238"></a-box>
 
-        <!-- ส่วนหัวตู้ด้านบน + โลโก้ -->
         <a-box position="0 2.26 0" width="2.54" height="0.62" depth="0.80" color="#F2F4F5"></a-box>
         <a-box position="0 1.94 0.405" width="2.54" height="0.03" depth="0.02" color="#2196F3"></a-box>
         <a-text value="thermo" position="-0.31 2.40 0.405" width="2.2" color="#D32F2F"></a-text>
         <a-text value="scientific" position="0.01 2.40 0.405" width="2.2" color="#455A64"></a-text>
         <a-text value="1300 SERIES A2" position="0.72 2.02 0.405" width="1.2" color="#1976D2"></a-text>
 
-        <!-- ป้ายแจ้งเตือนจำลองครบ 30 นาที ตอนเปิด UV -->
         <a-entity id="uv-30min-banner" visible="false" position="0 2.74 0.15">
           <a-box width="2.10" height="0.34" depth="0.04" color="#1A237E"></a-box>
           <a-text
@@ -1187,7 +1135,6 @@
           <a-text value="30 MIN DONE" position="0.53 -0.09 0.042" width="0.95" color="#FFFFFF"></a-text>
         </a-entity>
 
-        <!-- แผงควบคุมเอียงด้านหน้า (ตัดปุ่มกด SASH ออก เหลือไฟบอกสถานะ SASH) -->
         <a-entity position="0 1.83 0.44" rotation="10 0 0">
           <a-box position="0 0 0" width="2.54" height="0.22" depth="0.12" color="#ECEFF1"></a-box>
           <a-plane position="0.60 0 0.062" width="1.32" height="0.16" color="#1976D2"></a-plane>
@@ -1217,14 +1164,11 @@
           <a-text value="SASH" position="1.060 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
         </a-entity>
 
-        <!-- ไฟ LED และไฟ UV -->
         <a-entity id="bsc-led-light" light="type: point; intensity: 0; distance: 4.0; color: #E1F5FE" position="0 1.72 0"></a-entity>
         <a-entity id="bsc-uv-light" visible="false" light="type: point; intensity: 0; distance: 4.0; color: #E040FB" position="0 1.72 0"></a-entity>
 
-        <!-- เส้นระดับเป้าหมายที่ต้องยกกระจกให้ถึง -->
         <a-box id="sash-target-line" position="0 1.18 0.405" width="2.38" height="0.016" depth="0.012" color="#FFD54F"></a-box>
 
-        <!-- กระจกบานหน้า + มือจับสำหรับลากขึ้นด้วยมือ -->
         <a-entity id="bsc-sash-group">
           <a-box
             id="bsc-sash-glass"
@@ -1248,7 +1192,6 @@
           ></a-plane>
         </a-entity>
 
-        <!-- ไอคอนถูกต้อง (✓) เมื่อยกบานกระจกถึงจุดเป้าหมาย -->
         <a-entity id="sash-valid-badge" visible="false" position="0 1.56 0.62">
           <a-ring radius-inner="0.11" radius-outer="0.135" color="#00E676" material="side: double;"></a-ring>
           <a-circle radius="0.108" color="#0E2A1E" material="opacity: 0.92; transparent: true; side: double;"></a-circle>
@@ -1256,7 +1199,6 @@
           <a-box position="0.028 0.013 0.008" rotation="0 0 46" width="0.125" height="0.020" depth="0.010" color="#69F0AE"></a-box>
         </a-entity>
 
-        <!-- ลูกศรจำลองทิศทางลม Downflow -->
         <a-entity id="airflow-arrows" visible="false">
           <a-cone position="-0.70 1.45 0" rotation="180 0 0" radius-bottom="0.04" height="0.12" color="#0288D1"
                   animation="property: position; from: -0.70 1.68 0; to: -0.70 0.98 0; dur: 1500; loop: true"></a-cone>
@@ -1267,9 +1209,5 @@
         </a-entity>
       </a-entity>
     </a-scene>
-
-    <nav id="home-nav-bar" class="home-nav-bar" aria-label="นำทางกลับเมนูหลัก">
-      <a href="index.html" class="home-nav-btn">← กลับเมนูหลัก</a>
-    </nav>
   </body>
 </html>
