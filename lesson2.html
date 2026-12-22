@@ -1,4 +1,51 @@
-<!DOCTYPE html>
+function playErrorBeep() {
+  const ctx = ensureBlowerAudio();
+  if (!ctx) return;
+
+  const playNow = function () {
+    const now = ctx.currentTime;
+
+    // ลดเสียง Blower ลงชั่วคราวให้เสียงออดเด่นขึ้น
+    if (blowerGain && fanOn) {
+      blowerGain.gain.cancelScheduledValues(now);
+      blowerGain.gain.setValueAtTime(blowerGain.gain.value, now);
+      blowerGain.gain.linearRampToValueAtTime(0.04, now + 0.02);
+      blowerGain.gain.linearRampToValueAtTime(0.14, now + 0.36);
+    }
+
+    // เสียงออด 2 ตื๊ดสั้น ๆ (ทะลุเสียงลม)
+    [0, 0.14].forEach(function (offset) {
+      const start = now + offset;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(620, start);
+      osc.frequency.exponentialRampToValueAtTime(420, start + 0.11);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2200, start);
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.28, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(start);
+      osc.stop(start + 0.12);
+    });
+  };
+
+  if (ctx.state === 'suspended') {
+    ctx.resume().then(playNow).catch(function () {});
+  } else {
+    playNow();
+  }
+}<!DOCTYPE html>
 <html lang="th">
   <head>
     <meta charset="utf-8" />
