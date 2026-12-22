@@ -6,7 +6,8 @@
     <title>Thermo 1300 Series A2 - Lesson 2: Cleaning & Disinfection</title>
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
     <style>
-      .start-overlay {
+      .start-overlay,
+      .result-overlay {
         position: fixed;
         inset: 0;
         z-index: 10000;
@@ -20,12 +21,15 @@
         transition: opacity 0.25s ease;
       }
 
-      .start-overlay.is-hidden {
+      .start-overlay.is-hidden,
+      .result-overlay.is-hidden {
         opacity: 0;
         pointer-events: none;
+        display: none;
       }
 
-      .start-card {
+      .start-card,
+      .result-card {
         width: 100%;
         max-width: 420px;
         padding: 28px 24px;
@@ -37,7 +41,16 @@
         box-shadow: 0 18px 42px rgba(0, 0, 0, 0.35);
       }
 
-      .start-badge {
+      .result-card.is-fail {
+        border-color: rgba(244, 67, 54, 0.55);
+      }
+
+      .result-card.is-pass {
+        border-color: rgba(76, 175, 80, 0.55);
+      }
+
+      .start-badge,
+      .result-badge {
         display: inline-block;
         padding: 4px 12px;
         border-radius: 999px;
@@ -49,20 +62,44 @@
         margin-bottom: 12px;
       }
 
-      .start-card h1 {
+      .result-badge.is-fail {
+        background: rgba(244, 67, 54, 0.22);
+        color: #ff8a80;
+      }
+
+      .result-badge.is-pass {
+        background: rgba(76, 175, 80, 0.22);
+        color: #69f0ae;
+      }
+
+      .start-card h1,
+      .result-card h2 {
         margin: 0 0 8px;
         font-size: 22px;
         font-weight: 700;
       }
 
-      .start-card p {
-        margin: 0 0 22px;
+      .start-card p,
+      .result-card p {
+        margin: 0 0 18px;
         font-size: 14px;
         line-height: 1.6;
         color: #cfd8dc;
       }
 
-      .start-btn {
+      .start-tasks {
+        text-align: left;
+        margin: 0 0 20px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.06);
+        font-size: 13px;
+        line-height: 1.7;
+        color: #e1f5fe;
+      }
+
+      .start-btn,
+      .result-btn {
         width: 100%;
         padding: 14px 20px;
         border: 0;
@@ -76,9 +113,39 @@
         transition: transform 0.15s ease, filter 0.15s ease;
       }
 
-      .start-btn:hover {
+      .start-btn:hover,
+      .result-btn:hover {
         filter: brightness(1.06);
         transform: translateY(-1px);
+      }
+
+      .score-hud {
+        position: fixed;
+        top: calc(14px + env(safe-area-inset-top, 0px));
+        right: calc(14px + env(safe-area-inset-right, 0px));
+        z-index: 9998;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: rgba(16, 32, 39, 0.88);
+        color: #ffffff;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+        backdrop-filter: blur(6px);
+      }
+
+      .score-hud .hud-score {
+        color: #69f0ae;
+        font-size: 15px;
+      }
+
+      .score-hud .hud-mistake {
+        color: #ffab91;
       }
 
       .home-nav-bar {
@@ -112,8 +179,8 @@
         transform: translateY(-2px);
       }
 
-      .home-nav-bar.xr-hidden {
-        display: none;
+      .xr-hidden {
+        display: none !important;
       }
     </style>
     <script>
@@ -143,6 +210,17 @@
           const startOverlay = document.querySelector('#start-overlay');
           const btnStartPractice = document.querySelector('#btn-start-practice');
 
+          const scoreHud = document.querySelector('#score-hud');
+          const hudScoreVal = document.querySelector('#hud-score-val');
+          const hudMistakeVal = document.querySelector('#hud-mistake-val');
+
+          const resultOverlay = document.querySelector('#result-overlay');
+          const resultCard = document.querySelector('#result-card');
+          const resultBadge = document.querySelector('#result-badge');
+          const resultTitle = document.querySelector('#result-title');
+          const resultDesc = document.querySelector('#result-desc');
+          const btnRestart = document.querySelector('#btn-restart');
+
           const glovesRestPos = '1.65 0.945 0.44';
           const wipeRestPos = '1.86 0.945 0.14';
 
@@ -154,6 +232,76 @@
           let sprayed = false;
           let cleaned = false;
           let sprayTimers = [];
+
+          // ระบบคะแนน 3 ขั้นตอน: 1.ใส่ถุงมือ 2.ฉีดแอลกอฮอล์ 3.เช็ดพื้นที่ทำงาน
+          let score = 100;
+          let mistakes = 0;
+          const maxMistakes = 2;
+          let practiceEnded = false;
+
+          function updateScoreHud() {
+            if (hudScoreVal) hudScoreVal.textContent = score;
+            if (hudMistakeVal) hudMistakeVal.textContent = `${mistakes}/${maxMistakes}`;
+          }
+
+          function showResult(isPass, title, desc) {
+            practiceEnded = true;
+            if (!resultOverlay || !resultCard || !resultBadge || !resultTitle || !resultDesc) return;
+            resultCard.classList.remove('is-pass', 'is-fail');
+            resultBadge.classList.remove('is-pass', 'is-fail');
+
+            if (isPass) {
+              resultCard.classList.add('is-pass');
+              resultBadge.classList.add('is-pass');
+              resultBadge.textContent = 'PASS • ผ่านการฝึก';
+            } else {
+              resultCard.classList.add('is-fail');
+              resultBadge.classList.add('is-fail');
+              resultBadge.textContent = 'FAIL • ไม่ผ่าน';
+            }
+
+            resultTitle.textContent = title;
+            resultDesc.textContent = desc;
+            resultOverlay.classList.remove('is-hidden');
+          }
+
+          function registerMistake(reasonText) {
+            if (practiceEnded) return;
+            mistakes += 1;
+            score = Math.max(0, score - 10);
+            updateScoreHud();
+
+            if (mistakes >= maxMistakes) {
+              updateStatus(`FAIL!\n${reasonText}\nSCORE: ${score}`, '#FF5252');
+              showResult(
+                false,
+                'ไม่ผ่านการฝึกปฏิบัติ',
+                `ทำผิดลำดับขั้นตอนครบ ${maxMistakes} ครั้ง (${reasonText}) คะแนนคงเหลือ ${score} คะแนน กรุณากดเริ่มฝึกใหม่เพื่อทบทวนขั้นตอน 1 → 2 → 3`
+              );
+            } else {
+              updateStatus(`WRONG STEP (-10)\n${reasonText}\nSCORE: ${score}`, '#FFAB91');
+            }
+          }
+
+          function resetPractice() {
+            clearSprayTimers();
+            gloved = false;
+            sprayed = false;
+            cleaned = false;
+            score = 100;
+            mistakes = 0;
+            practiceEnded = false;
+
+            if (workSurface) workSurface.setAttribute('color', '#546E7A');
+            if (glovesItem) glovesItem.setAttribute('position', glovesRestPos);
+            if (wipeCloth) wipeCloth.setAttribute('position', wipeRestPos);
+            if (sprayBottle) sprayBottle.setAttribute('rotation', '0 0 0');
+            if (sprayMist) sprayMist.setAttribute('visible', false);
+
+            if (resultOverlay) resultOverlay.classList.add('is-hidden');
+            updateScoreHud();
+            updateStatus();
+          }
 
           // Web Audio API: เสียง Blower ของตู้ BSC
           let audioCtx = null;
@@ -309,17 +457,20 @@
             const cleanState = cleaned ? 'CLEANED' : sprayed ? 'SPRAYED' : 'RAW';
             statusText.setAttribute(
               'value',
-              `GLOVES: ${gloveState}\nWORKTOP: ${cleanState}\nSTATUS: READY`
+              `SCORE: ${score} | ERR: ${mistakes}/${maxMistakes}\nGLOVES: ${gloveState}\nWORKTOP: ${cleanState}`
             );
             statusText.setAttribute('color', cleaned ? '#69F0AE' : '#80D8FF');
           }
 
           function putOnGloves() {
             ensureBlowerAudio();
+            if (practiceEnded) return;
+
             if (gloved) {
-              updateStatus('GLOVES ALREADY ON\nClick SPRAY bottle\nto disinfect', '#80D8FF');
+              registerMistake('Put on gloves again');
               return;
             }
+
             gloved = true;
             if (glovesItem) {
               glovesItem.removeAttribute('animation__don');
@@ -331,19 +482,26 @@
                 glovesItem.setAttribute('position', glovesRestPos);
               }, 720);
             }
-            updateStatus('GLOVES ON!\nClick SPRAY bottle\nto spray 70% EtOH', '#69F0AE');
+            updateStatus('STEP 1 DONE: GLOVES ON\nNext: Click SPRAY bottle', '#69F0AE');
           }
 
           function triggerSpray() {
             ensureBlowerAudio();
+            if (practiceEnded) return;
+
             if (!fanOn || !sashOpen) {
-              updateStatus('WARNING:\nFAN ON & SASH\nOPEN first!', '#FFEB3B');
+              registerMistake('FAN & SASH must be ON/OPEN');
               return;
             }
             if (!gloved) {
-              updateStatus('WARNING:\nPut on GLOVES\nfirst!', '#FFEB3B');
+              registerMistake('Must put on GLOVES first');
               return;
             }
+            if (sprayed) {
+              registerMistake('Already sprayed 70% EtOH');
+              return;
+            }
+
             sprayed = true;
             clearSprayTimers();
 
@@ -360,7 +518,9 @@
             const doneTimer = setTimeout(function () {
               if (sprayBottle) sprayBottle.setAttribute('rotation', '0 0 0');
               if (sprayMist) sprayMist.setAttribute('visible', false);
-              updateStatus('SPRAYED 70%\nClick CLOTH\nto wipe surface', '#81D4FA');
+              if (!practiceEnded) {
+                updateStatus('STEP 2 DONE: SPRAYED\nNext: Click CLOTH to wipe', '#81D4FA');
+              }
             }, burstCount * intervalMs);
             sprayTimers.push(doneTimer);
 
@@ -369,18 +529,21 @@
 
           function triggerWipe() {
             ensureBlowerAudio();
+            if (practiceEnded) return;
+
             if (!fanOn || !sashOpen) {
-              updateStatus('WARNING:\nFAN ON & SASH\nOPEN first!', '#FFEB3B');
+              registerMistake('FAN & SASH must be ON/OPEN');
               return;
             }
             if (!gloved) {
-              updateStatus('WARNING:\nPut on GLOVES\nfirst!', '#FFEB3B');
+              registerMistake('Must put on GLOVES first');
               return;
             }
             if (!sprayed) {
-              updateStatus('NOTE:\nClick SPRAY bottle\nbefore wiping!', '#FFEB3B');
+              registerMistake('Must SPRAY 70% EtOH first');
               return;
             }
+
             if (wipeCloth) {
               wipeCloth.removeAttribute('animation__wipe');
               wipeCloth.setAttribute(
@@ -391,11 +554,20 @@
                 wipeCloth.setAttribute('position', wipeRestPos);
               }, 4850);
             }
+
             cleaned = true;
             if (workSurface) {
               workSurface.setAttribute('color', '#607D8B');
             }
-            updateStatus('CLEANED!\nReady for cell\nculture work', '#69F0AE');
+            updateStatus(`PASS! CLEANED!\nFINAL SCORE: ${score}`, '#69F0AE');
+
+            setTimeout(function () {
+              showResult(
+                true,
+                'ผ่านการฝึกปฏิบัติ',
+                `คุณปฏิบัติครบทั้ง 3 ขั้นตอนถูกต้อง (ใส่ถุงมือ → ฉีดแอลกอฮอล์ → เช็ดพื้นที่ทำงาน) คะแนนที่ได้ ${score}/100 (ทำผิด ${mistakes} ครั้ง)`
+              );
+            }, 900);
           }
 
           if (btnLed) {
@@ -529,19 +701,28 @@
             });
           }
 
+          if (btnRestart) {
+            btnRestart.addEventListener('click', function () {
+              resetPractice();
+            });
+          }
+
           const sceneEl = this.el.sceneEl;
           const homeNavBar = document.querySelector('#home-nav-bar');
           if (sceneEl) {
             sceneEl.addEventListener('enter-vr', function () {
               if (homeNavBar) homeNavBar.classList.add('xr-hidden');
+              if (scoreHud) scoreHud.classList.add('xr-hidden');
               dismissStartOverlay();
               if (fanOn) setBlowerSound(true, true);
             });
             sceneEl.addEventListener('exit-vr', function () {
               if (homeNavBar) homeNavBar.classList.remove('xr-hidden');
+              if (scoreHud) scoreHud.classList.remove('xr-hidden');
             });
           }
 
+          updateScoreHud();
           updateStatus();
         }
       });
@@ -552,9 +733,29 @@
       <div class="start-card">
         <div class="start-badge">LESSON 2 • BLOWER ACTIVE</div>
         <h1 id="start-title">พร้อมเริ่มการฝึกปฏิบัติ</h1>
-        <p>ตู้ BSC เริ่มต้นในสถานะพัดลม (FAN) ทำงานอยู่ กดปุ่มด้านล่างเพื่อเปิดเสียงโบลเวอร์และเข้าสู่ฉาก</p>
+        <p>ตู้ BSC เริ่มต้นในสถานะพัดลม (FAN) ทำงานอยู่ กรุณาปฏิบัติตามลำดับ 3 ขั้นตอน:</p>
+        <div class="start-tasks">
+          1. กดใส่ถุงมือ<br />
+          2. กดขวดสเปรย์เพื่อฉีดแอลกอฮอล์ 70%<br />
+          3. กดผ้าเพื่อเช็ดพื้นที่ทำงาน<br />
+          <span style="color: #ffab91;">* ทำผิดลำดับหักครั้งละ 10 คะแนน (ผิด 2 ครั้ง = ไม่ผ่าน)</span>
+        </div>
         <button id="btn-start-practice" type="button" class="start-btn">กดเพื่อเริ่มการฝึก</button>
       </div>
+    </div>
+
+    <div id="result-overlay" class="result-overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <div id="result-card" class="result-card">
+        <div id="result-badge" class="result-badge">RESULT</div>
+        <h2 id="result-title">ผลการฝึก</h2>
+        <p id="result-desc"></p>
+        <button id="btn-restart" type="button" class="result-btn">เริ่มฝึกใหม่</button>
+      </div>
+    </div>
+
+    <div id="score-hud" class="score-hud" aria-live="polite">
+      <span>คะแนน: <span id="hud-score-val" class="hud-score">100</span></span>
+      <span>ผิดพลาด: <span id="hud-mistake-val" class="hud-mistake">0/2</span></span>
     </div>
 
     <a-scene cursor="rayOrigin: mouse" raycaster="objects: .clickable">
@@ -589,7 +790,7 @@
         <a-box position="0 0.882 0.33" width="2.42" height="0.01" depth="0.08" color="#37474F"></a-box>
         <a-box position="0 0.882 -0.32" width="2.42" height="0.01" depth="0.06" color="#37474F"></a-box>
 
-        <!-- โต๊ะข้าง BSC ด้านขวา (เลื่อนมาข้างหน้าอีก ~30% ที่ z = 0.24) -->
+        <!-- โต๊ะข้าง BSC ด้านขวา -->
         <a-entity id="side-table" position="1.72 0 0.24">
           <a-box position="0 0.918 0" width="0.72" height="0.03" depth="0.74" color="#ECEFF1" material="roughness: 0.4;"></a-box>
           <a-box position="-0.32 0.45 0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
@@ -601,7 +802,7 @@
           <a-box position="0 0.30 -0.33" width="0.64" height="0.04" depth="0.035" color="#CFD8DC"></a-box>
         </a-entity>
 
-        <!-- กล่องถุงมือวางไว้หน้าสุดบนโต๊ะข้าง (z = 0.44) -->
+        <!-- กล่องถุงมือวางไว้หน้าสุดบนโต๊ะข้าง -->
         <a-entity id="gloves-item" position="1.65 0.945 0.44">
           <a-box class="clickable glove-clickable" position="0 0.012 0" width="0.14" height="0.024" depth="0.16" color="#4FC3F7"></a-box>
           <a-box class="clickable glove-clickable" position="0.03 0.028 0.01" rotation="0 12 0" width="0.11" height="0.016" depth="0.13" color="#29B6F6"></a-box>
@@ -638,7 +839,7 @@
           <a-sphere id="ready-led" position="0.075 0.038 0.068" radius="0.014" color="#00E676"></a-sphere>
           <a-text
             id="bsc-status-text"
-            value="GLOVES: OFF\nWORKTOP: RAW\nSTATUS: READY"
+            value="SCORE: 100 | ERR: 0/2\nGLOVES: OFF\nWORKTOP: RAW"
             position="0.105 0 0.067"
             width="0.46"
             wrap-count="24"
@@ -688,7 +889,7 @@
                   animation="property: position; from: 0.70 1.68 0; to: 0.70 0.98 0; dur: 1500; loop: true; delay: 600"></a-cone>
         </a-entity>
 
-        <!-- เอฟเฟกต์ละอองสเปรย์แอลกอฮอล์ บริเวณใกล้ช่องเปิดของ sash ด้านหน้าตู้ -->
+        <!-- เอฟเฟกต์ละอองสเปรย์แอลกอฮอล์ -->
         <a-entity id="spray-mist" visible="false" position="0.35 1.06 0.34">
           <a-sphere position="0 0 0" radius="0.045" color="#B3E5FC" material="opacity: 0.55; transparent: true;"></a-sphere>
           <a-sphere position="-0.16 -0.04 0.03" radius="0.035" color="#E1F5FE" material="opacity: 0.5; transparent: true;"></a-sphere>
