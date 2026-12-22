@@ -356,9 +356,9 @@
 
       AFRAME.registerComponent('finger-poke-collider', {
         schema: {
-          hitRadius: { type: 'number', default: 0.035 },
-          frontTolerance: { type: 'number', default: 0.065 },
-          backTolerance: { type: 'number', default: -0.065 },
+          hitRadius: { type: 'number', default: 0.045 },
+          frontTolerance: { type: 'number', default: 0.085 },
+          backTolerance: { type: 'number', default: -0.085 },
           dwellMs: { type: 'number', default: 0 },
           cooldown: { type: 'number', default: 650 }
         },
@@ -475,16 +475,17 @@
           const doneOverlay = document.querySelector('#done-overlay');
           const btnRestart = document.querySelector('#btn-restart');
 
-          // แผงปุ่ม VR แบบอยู่นิ่งใน world space (ไม่อยู่ใต้ camera)
+          // แผงปุ่ม VR ฝั่งซ้ายล่าง อยู่นิ่งถาวรใน world space
           const vrUiRoot = document.querySelector('#vr-ui-root');
           const vrDonePanel = document.querySelector('#vr-done-panel');
           const vrHintText = document.querySelector('#vr-hint-text');
           const vrBtnRestart = document.querySelector('#vr-btn-restart');
+          const vrBtnRestartBar = document.querySelector('#vr-btn-restart-bar');
           const vrBtnHome = document.querySelector('#vr-btn-home');
           let vrUiPlaced = false;
 
-          const glovesRestPos = '1.65 0.945 0.44';
-          const wipeRestPos = '1.86 0.945 0.14';
+          const glovesRestPos = '1.38 0.945 0.56';
+          const wipeRestPos = '1.52 0.945 0.34';
 
           let ledOn = true;
           let uvOn = false;
@@ -762,7 +763,7 @@
               glovesItem.removeAttribute('animation__don');
               glovesItem.setAttribute(
                 'animation__don',
-                `property: position; from: ${glovesRestPos}; to: 1.65 1.02 0.44; dur: 350; dir: alternate; loop: 1; easing: easeInOutQuad`
+                `property: position; from: ${glovesRestPos}; to: 1.38 1.03 0.56; dur: 350; dir: alternate; loop: 1; easing: easeInOutQuad`
               );
               setTimeout(function () {
                 if (!gloved) return;
@@ -1005,6 +1006,7 @@
           }
 
           bindVrButton(vrBtnRestart, resetPractice);
+          bindVrButton(vrBtnRestartBar, resetPractice);
           bindVrButton(vrBtnHome, function () {
             window.location.href = 'index.html';
           });
@@ -1014,8 +1016,9 @@
 
           function placeVrUiFixedOnce() {
             if (vrUiPlaced || !vrUiRoot) return;
-            vrUiRoot.setAttribute('position', '0.25 1.12 -0.25');
-            vrUiRoot.setAttribute('rotation', '-16 0 0');
+            // วางฝั่งซ้ายล่างและหันเข้าหาคน ไม่บังโต๊ะข้าง/ขวด/ถุงมือ/ผ้า
+            vrUiRoot.setAttribute('position', '-0.48 0.92 0.16');
+            vrUiRoot.setAttribute('rotation', '-18 32 0');
             vrUiPlaced = true;
           }
 
@@ -1088,7 +1091,8 @@
       <a-light type="ambient" intensity="0.35" color="#FFFFFF"></a-light>
       <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
 
-      <a-entity id="rig" xr-input-switcher xr-camera-height-scale="desktopY: 0" position="0.25 0 0.95">
+      <!-- ขยับตัวคนเข้าใกล้ตู้และโต๊ะข้าง ~20% + หันองศากึ่งกลางระหว่างตู้กับโต๊ะข้าง -->
+      <a-entity id="rig" xr-input-switcher xr-camera-height-scale="desktopY: 0" position="0.45 0 0.42" rotation="0 -14 0">
         <a-camera position="0 1.55 0"></a-camera>
 
         <a-entity
@@ -1106,12 +1110,12 @@
         <a-entity id="right-hand" hand-tracking-controls="hand: right; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
       </a-entity>
 
-      <!-- แผงปุ่ม VR อยู่นิ่งถาวรใน world space ด้านหน้าผู้เล่น (จิ้มด้วยมือได้) -->
-      <a-entity id="vr-ui-root" visible="false" position="0.25 1.12 -0.25" rotation="-16 0 0">
-        <a-entity id="vr-btn-home" position="-0.17 0 0">
+      <!-- แผงปุ่ม VR ฝั่งซ้ายล่าง อยู่นิ่งถาวรใน world space -->
+      <a-entity id="vr-ui-root" visible="false" position="-0.48 0.92 0.16" rotation="-18 32 0">
+        <a-entity id="vr-btn-home" position="0 0.045 0">
           <a-plane
             class="clickable"
-            finger-poke-collider="hitRadius: 0.045; frontTolerance: 0.08; backTolerance: -0.08; cooldown: 800"
+            finger-poke-collider="hitRadius: 0.05; frontTolerance: 0.09; backTolerance: -0.09; cooldown: 800"
             width="0.26"
             height="0.07"
             color="#102027"
@@ -1120,11 +1124,11 @@
           <a-text value="<- BACK TO MENU" align="center" position="0 0 0.012" width="0.54" color="#FFFFFF" raycastable="false"></a-text>
         </a-entity>
 
-        <a-entity id="vr-btn-restart-bar" position="0.16 0 0">
+        <a-entity id="vr-btn-restart-bar" position="0 -0.045 0">
           <a-plane
             class="clickable"
-            finger-poke-collider="hitRadius: 0.045; frontTolerance: 0.08; backTolerance: -0.08; cooldown: 800"
-            width="0.21"
+            finger-poke-collider="hitRadius: 0.05; frontTolerance: 0.09; backTolerance: -0.09; cooldown: 800"
+            width="0.26"
             height="0.07"
             color="#1976D2"
             material="opacity: 0.95; transparent: true; side: double;"
@@ -1133,13 +1137,13 @@
         </a-entity>
 
         <a-entity id="vr-done-panel" visible="false" position="0 0.24 0.04">
-          <a-plane width="0.54" height="0.20" color="#102027" material="opacity: 0.95; transparent: true; side: double;"></a-plane>
+          <a-plane width="0.52" height="0.20" color="#102027" material="opacity: 0.95; transparent: true; side: double;"></a-plane>
           <a-text value="COMPLETE" align="center" position="0 0.055 0.012" width="0.95" color="#69F0AE" raycastable="false"></a-text>
           <a-text id="vr-hint-text" value="COMPLETED: CLEANED!" align="center" position="0 0.005 0.012" width="0.72" color="#CFD8DC" raycastable="false"></a-text>
           <a-entity id="vr-btn-restart" position="0 -0.055 0.012">
             <a-plane
               class="clickable"
-              finger-poke-collider="hitRadius: 0.045; frontTolerance: 0.08; backTolerance: -0.08; cooldown: 800"
+              finger-poke-collider="hitRadius: 0.05; frontTolerance: 0.09; backTolerance: -0.09; cooldown: 800"
               width="0.24"
               height="0.055"
               color="#1976D2"
@@ -1169,8 +1173,8 @@
         <a-box position="0 0.882 0.33" width="2.42" height="0.01" depth="0.08" color="#37474F"></a-box>
         <a-box position="0 0.882 -0.32" width="2.42" height="0.01" depth="0.06" color="#37474F"></a-box>
 
-        <!-- โต๊ะข้าง BSC ด้านขวา -->
-        <a-entity id="side-table" position="1.72 0 0.24">
+        <!-- โต๊ะข้าง BSC ด้านขวา ขยับเข้าใกล้แนวเอื้อมของผู้เล่น -->
+        <a-entity id="side-table" position="1.52 0 0.38">
           <a-box position="0 0.918 0" width="0.72" height="0.03" depth="0.74" color="#ECEFF1" material="roughness: 0.4;"></a-box>
           <a-box position="-0.32 0.45 0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
           <a-box position="0.32 0.45 0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
@@ -1182,7 +1186,7 @@
         </a-entity>
 
         <!-- กล่องถุงมือวางไว้หน้าสุดบนโต๊ะข้าง -->
-        <a-entity id="gloves-item" position="1.65 0.945 0.44">
+        <a-entity id="gloves-item" position="1.38 0.945 0.56">
           <a-box class="clickable glove-clickable" finger-poke-collider position="0 0.012 0" width="0.14" height="0.024" depth="0.16" color="#4FC3F7"></a-box>
           <a-box class="clickable glove-clickable" finger-poke-collider position="0.03 0.028 0.01" rotation="0 12 0" width="0.11" height="0.016" depth="0.13" color="#29B6F6"></a-box>
         </a-entity>
@@ -1276,10 +1280,10 @@
         </a-entity>
 
         <!-- ผ้าเช็ดทำความสะอาด วางบนโต๊ะข้าง -->
-        <a-box id="wipe-cloth" class="clickable" finger-poke-collider visible="true" position="1.86 0.945 0.14" width="0.18" height="0.025" depth="0.15" color="#FFF9C4"></a-box>
+        <a-box id="wipe-cloth" class="clickable" finger-poke-collider visible="true" position="1.52 0.945 0.34" width="0.18" height="0.025" depth="0.15" color="#FFF9C4"></a-box>
 
         <!-- ขวดสเปรย์ วางบนโต๊ะข้าง -->
-        <a-entity id="spray-bottle" position="1.61 0.933 0.24">
+        <a-entity id="spray-bottle" position="1.36 0.933 0.40">
           <a-cylinder class="clickable spray-clickable" finger-poke-collider position="0 0.063 0" radius="0.05" height="0.126" color="#FFFFFF"></a-cylinder>
           <a-cylinder class="clickable spray-clickable" finger-poke-collider position="0 0.140 0" radius="0.05" height="0.028" color="#FFFFFF"></a-cylinder>
           <a-cylinder class="clickable spray-clickable" finger-poke-collider position="0 0.1624 0" radius="0.02" height="0.0168" color="#FFFFFF"></a-cylinder>
