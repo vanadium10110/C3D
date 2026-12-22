@@ -92,9 +92,17 @@
       .home-nav-bar {
         position: fixed;
         left: 50%;
-        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-        transform: translateX(-50%);
+        bottom: calc(-26px + env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%) scale(0.86);
+        opacity: 0.72;
         z-index: 9999;
+        transition: bottom 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+      }
+
+      .home-nav-bar:hover {
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%) scale(1);
+        opacity: 1;
       }
 
       .home-nav-btn {
