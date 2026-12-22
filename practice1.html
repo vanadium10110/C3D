@@ -43,7 +43,7 @@
 
           // Web Audio API: เสียง Blower ของตู้ BSC
           let audioCtx = null;
-          let blowerMasterGain = null;
+          let blowerGain = null;
           let blowerFilter = null;
           let blowerHumOsc = null;
           let blowerHumGain = null;
@@ -79,13 +79,13 @@
               airShelf.type = 'lowpass';
               airShelf.frequency.value = 950;
 
-              blowerMasterGain = audioCtx.createGain();
-              blowerMasterGain.gain.value = 0.0001;
+              blowerGain = audioCtx.createGain();
+              blowerGain.gain.value = 0.0001;
 
               noiseSource.connect(blowerFilter);
               blowerFilter.connect(airShelf);
-              airShelf.connect(blowerMasterGain);
-              blowerMasterGain.connect(audioCtx.destination);
+              airShelf.connect(blowerGain);
+              blowerGain.connect(audioCtx.destination);
               noiseSource.start();
 
               blowerHumOsc = audioCtx.createOscillator();
@@ -108,23 +108,23 @@
 
           function setBlowerSound(on, immediate) {
             const ctx = ensureBlowerAudio();
-            if (!ctx || !blowerMasterGain || !blowerFilter || !blowerHumOsc || !blowerHumGain) return;
+            if (!ctx || !blowerGain || !blowerFilter || !blowerHumOsc || !blowerHumGain) return;
 
             const now = ctx.currentTime;
-            blowerMasterGain.gain.cancelScheduledValues(now);
+            blowerGain.gain.cancelScheduledValues(now);
             blowerFilter.frequency.cancelScheduledValues(now);
             blowerHumGain.gain.cancelScheduledValues(now);
             blowerHumOsc.frequency.cancelScheduledValues(now);
 
             if (on) {
               if (immediate) {
-                blowerMasterGain.gain.setValueAtTime(0.14, now);
+                blowerGain.gain.setValueAtTime(0.14, now);
                 blowerFilter.frequency.setValueAtTime(340, now);
                 blowerHumGain.gain.setValueAtTime(0.022, now);
                 blowerHumOsc.frequency.setValueAtTime(108, now);
               } else {
-                blowerMasterGain.gain.setValueAtTime(Math.max(0.0001, blowerMasterGain.gain.value), now);
-                blowerMasterGain.gain.exponentialRampToValueAtTime(0.14, now + 1.2);
+                blowerGain.gain.setValueAtTime(Math.max(0.0001, blowerGain.gain.value), now);
+                blowerGain.gain.exponentialRampToValueAtTime(0.14, now + 1.2);
                 blowerFilter.frequency.setValueAtTime(Math.max(90, blowerFilter.frequency.value), now);
                 blowerFilter.frequency.exponentialRampToValueAtTime(340, now + 1.3);
                 blowerHumGain.gain.setValueAtTime(Math.max(0.0001, blowerHumGain.gain.value), now);
@@ -133,8 +133,8 @@
                 blowerHumOsc.frequency.exponentialRampToValueAtTime(108, now + 1.3);
               }
             } else {
-              blowerMasterGain.gain.setValueAtTime(Math.max(0.0001, blowerMasterGain.gain.value), now);
-              blowerMasterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+              blowerGain.gain.setValueAtTime(Math.max(0.0001, blowerGain.gain.value), now);
+              blowerGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
               blowerFilter.frequency.exponentialRampToValueAtTime(110, now + 0.8);
               blowerHumGain.gain.setValueAtTime(Math.max(0.0001, blowerHumGain.gain.value), now);
               blowerHumGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
@@ -392,7 +392,6 @@
             });
           }
 
-          // เปิดฉากมา fanOn = true แต่รอ gesture แรกเพื่อปลดล็อกเสียง
           document.addEventListener(
             'pointerdown',
             function () {
@@ -439,7 +438,7 @@
         <a-box position="0 0.882 0.33" width="2.42" height="0.01" depth="0.08" color="#37474F"></a-box>
         <a-box position="0 0.882 -0.32" width="2.42" height="0.01" depth="0.06" color="#37474F"></a-box>
 
-        <!-- โต๊ะข้าง BSC ด้านขวา -->
+        <!-- โต๊ะข้าง BSC ด้านขวา (เลื่อนมาข้างหน้าอีก ~30% ที่ z = 0.24) -->
         <a-entity id="side-table" position="1.72 0 0.24">
           <a-box position="0 0.918 0" width="0.72" height="0.03" depth="0.74" color="#ECEFF1" material="roughness: 0.4;"></a-box>
           <a-box position="-0.32 0.45 0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
@@ -451,7 +450,7 @@
           <a-box position="0 0.30 -0.33" width="0.64" height="0.04" depth="0.035" color="#CFD8DC"></a-box>
         </a-entity>
 
-        <!-- กล่องถุงมือวางไว้หน้าสุดบนโต๊ะข้าง -->
+        <!-- กล่องถุงมือวางไว้หน้าสุดบนโต๊ะข้าง (z = 0.44) -->
         <a-entity id="gloves-item" position="1.65 0.945 0.44">
           <a-box class="clickable glove-clickable" position="0 0.012 0" width="0.14" height="0.024" depth="0.16" color="#4FC3F7"></a-box>
           <a-box class="clickable glove-clickable" position="0.03 0.028 0.01" rotation="0 12 0" width="0.11" height="0.016" depth="0.13" color="#29B6F6"></a-box>
@@ -536,620 +535,6 @@
                   animation="property: position; from: 0 1.68 0; to: 0 0.98 0; dur: 1500; loop: true; delay: 300"></a-cone>
           <a-cone position="0.70 1.45 0" rotation="180 0 0" radius-bottom="0.04" height="0.12" color="#0288D1"
                   animation="property: position; from: 0.70 1.68 0; to: 0.70 0.98 0; dur: 1500; loop: true; delay: 600"></a-cone>
-        </a-entity>
-
-        <!-- เอฟเฟกต์ละอองสเปรย์แอลกอฮอล์ บริเวณใกล้ช่องเปิดของ sash ด้านหน้าตู้ -->
-        <a-entity id="spray-mist" visible="false" position="0.35 1.06 0.34">
-          <a-sphere position="0 0 0" radius="0.045" color="#B3E5FC" material="opacity: 0.55; transparent: true;"></a-sphere>
-          <a-sphere position="-0.16 -0.04 0.03" radius="0.035" color="#E1F5FE" material="opacity: 0.5; transparent: true;"></a-sphere>
-          <a-sphere position="-0.28 -0.07 -0.03" radius="0.04" color="#81D4FA" material="opacity: 0.45; transparent: true;"></a-sphere>
-        </a-entity>
-
-        <!-- ผ้าเช็ดทำความสะอาด วางบนโต๊ะข้าง -->
-        <a-box id="wipe-cloth" class="clickable" visible="true" position="1.86 0.945 0.14" width="0.18" height="0.025" depth="0.15" color="#FFF9C4"></a-box>
-
-        <!-- ขวดสเปรย์ วางบนโต๊ะข้าง -->
-        <a-entity id="spray-bottle" position="1.61 0.933 0.24">
-          <a-cylinder class="clickable spray-clickable" position="0 0.063 0" radius="0.05" height="0.126" color="#FFFFFF"></a-cylinder>
-          <a-cylinder class="clickable spray-clickable" position="0 0.140 0" radius="0.05" height="0.028" color="#FFFFFF"></a-cylinder>
-          <a-cylinder class="clickable spray-clickable" position="0 0.1624 0" radius="0.02" height="0.0168" color="#FFFFFF"></a-cylinder>
-
-          <a-cylinder class="clickable spray-clickable" position="0 0.178 0" radius="0.0195" height="0.016" color="#1565C0"></a-cylinder>
-          <a-box class="clickable spray-clickable" position="-0.012 0.194 0" width="0.056" height="0.018" depth="0.024" color="#1976D2"></a-box>
-          <a-cylinder class="clickable spray-clickable" position="-0.044 0.194 0" rotation="0 0 90" radius="0.008" height="0.012" color="#0D47A1"></a-cylinder>
-          <a-box class="clickable spray-clickable" position="-0.028 0.172 0" rotation="0 0 -15" width="0.009" height="0.028" depth="0.014" color="#1565C0"></a-box>
-        </a-entity>
-      </a-entity>
-    </a-scene>
-  </body>
-</html><!DOCTYPE html>
-<html lang="th">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Thermo 1300 Series A2 - Lesson 2: Cleaning & Disinfection</title>
-    <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-    <script>
-      AFRAME.registerComponent('wind-swirl-texture', {
-        schema: {
-          color: { type: 'color', default: '#00B0FF' },
-          size: { type: 'int', default: 512 }
-        },
-        init: function () {
-          const s = this.data.size;
-          const canvas = document.createElement('canvas');
-          canvas.width = s;
-          canvas.height = s;
-          const ctx = canvas.getContext('2d');
-
-          ctx.clearRect(0, 0, s, s);
-          ctx.fillStyle = this.data.color;
-
-          function drawTaperedCurve(points, maxWidth, minWidth) {
-            const left = [];
-            const right = [];
-            const n = points.length;
-
-            for (let i = 0; i < n; i++) {
-              const t = i / (n - 1);
-              const p = points[i];
-              const prev = points[Math.max(0, i - 1)];
-              const next = points[Math.min(n - 1, i + 1)];
-              const tx = next.x - prev.x;
-              const ty = next.y - prev.y;
-              const len = Math.hypot(tx, ty) || 1;
-              const nx = -ty / len;
-              const ny = tx / len;
-
-              // เรียวหัว-ท้าย เหมือนลายเส้นเวกเตอร์ในภาพ
-              const taper = Math.sin(Math.PI * Math.pow(t, 0.72));
-              const width = (minWidth + (maxWidth - minWidth) * taper) * 0.5;
-
-              left.push({ x: p.x + nx * width, y: p.y + ny * width });
-              right.push({ x: p.x - nx * width, y: p.y - ny * width });
-            }
-
-            ctx.beginPath();
-            ctx.moveTo(left[0].x, left[0].y);
-            for (let i = 1; i < n; i++) ctx.lineTo(left[i].x, left[i].y);
-            for (let i = n - 1; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
-            ctx.closePath();
-            ctx.fill();
-          }
-
-          function sampleCubic(p0, p1, p2, p3, steps) {
-            const pts = [];
-            for (let i = 0; i <= steps; i++) {
-              const t = i / steps;
-              const u = 1 - t;
-              const x =
-                u * u * u * p0.x +
-                3 * u * u * t * p1.x +
-                3 * u * t * t * p2.x +
-                t * t * t * p3.x;
-              const y =
-                u * u * u * p0.y +
-                3 * u * u * t * p1.y +
-                3 * u * t * t * p2.y +
-                t * t * t * p3.y;
-              pts.push({ x, y });
-            }
-            return pts;
-          }
-
-          const k = s / 512;
-
-          // สายหลักตรงกลาง + ม้วนขวาใหญ่
-          const mainLine = [
-            ...sampleCubic({ x: 86 * k, y: 422 * k }, { x: 118 * k, y: 315 * k }, { x: 225 * k, y: 278 * k }, { x: 316 * k, y: 252 * k }, 28),
-            ...sampleCubic({ x: 316 * k, y: 252 * k }, { x: 422 * k, y: 225 * k }, { x: 444 * k, y: 105 * k }, { x: 356 * k, y: 66 * k }, 28),
-            ...sampleCubic({ x: 356 * k, y: 66 * k }, { x: 275 * k, y: 34 * k }, { x: 235 * k, y: 120 * k }, { x: 295 * k, y: 185 * k }, 24)
-          ];
-          drawTaperedCurve(mainLine, 18 * k, 1.5 * k);
-
-          // สายบน + ม้วนซ้ายเล็ก
-          const upperLine = [
-            ...sampleCubic({ x: 54 * k, y: 368 * k }, { x: 76 * k, y: 274 * k }, { x: 175 * k, y: 254 * k }, { x: 224 * k, y: 238 * k }, 24),
-            ...sampleCubic({ x: 224 * k, y: 238 * k }, { x: 266 * k, y: 224 * k }, { x: 254 * k, y: 158 * k }, { x: 204 * k, y: 154 * k }, 22),
-            ...sampleCubic({ x: 204 * k, y: 154 * k }, { x: 172 * k, y: 152 * k }, { x: 164 * k, y: 194 * k }, { x: 196 * k, y: 210 * k }, 18)
-          ];
-          drawTaperedCurve(upperLine, 13 * k, 1.2 * k);
-
-          // สายล่างโค้งตามแนวลม
-          const lowerLine = sampleCubic(
-            { x: 112 * k, y: 454 * k },
-            { x: 118 * k, y: 368 * k },
-            { x: 182 * k, y: 326 * k },
-            { x: 288 * k, y: 312 * k },
-            32
-          );
-          drawTaperedCurve(lowerLine, 13 * k, 1.2 * k);
-
-          // เสี้ยวโค้งด้านนอกขวา (2 เส้น)
-          const outerArc1 = sampleCubic(
-            { x: 356 * k, y: 98 * k },
-            { x: 446 * k, y: 122 * k },
-            { x: 442 * k, y: 298 * k },
-            { x: 312 * k, y: 332 * k },
-            28
-          );
-          drawTaperedCurve(outerArc1, 11 * k, 1.2 * k);
-
-          const outerArc2 = sampleCubic(
-            { x: 422 * k, y: 48 * k },
-            { x: 494 * k, y: 116 * k },
-            { x: 492 * k, y: 226 * k },
-            { x: 448 * k, y: 274 * k },
-            24
-          );
-          drawTaperedCurve(outerArc2, 10 * k, 1.2 * k);
-
-          // เสี้ยวโค้งด้านในม้วนขวา
-          const innerArc = sampleCubic(
-            { x: 358 * k, y: 118 * k },
-            { x: 392 * k, y: 162 * k },
-            { x: 374 * k, y: 228 * k },
-            { x: 314 * k, y: 266 * k },
-            22
-          );
-          drawTaperedCurve(innerArc, 9 * k, 1.2 * k);
-
-          // เสี้ยวโค้งเล็กบนซ้าย
-          const leftArc = sampleCubic(
-            { x: 158 * k, y: 204 * k },
-            { x: 164 * k, y: 146 * k },
-            { x: 214 * k, y: 124 * k },
-            { x: 248 * k, y: 136 * k },
-            18
-          );
-          drawTaperedCurve(leftArc, 8 * k, 1.2 * k);
-
-          const texture = new THREE.CanvasTexture(canvas);
-          texture.colorSpace = THREE.SRGBColorSpace;
-          texture.needsUpdate = true;
-
-          const mesh = this.el.getObject3D('mesh');
-          if (mesh && mesh.material) {
-            mesh.material.map = texture;
-            mesh.material.transparent = true;
-            mesh.material.alphaTest = 0.05;
-            mesh.material.side = THREE.DoubleSide;
-            mesh.material.needsUpdate = true;
-          }
-        }
-      });
-
-      AFRAME.registerComponent('bsc-cleaning-controller', {
-        init: function () {
-          const ledLight = document.querySelector('#bsc-led-light');
-          const uvLight = document.querySelector('#bsc-uv-light');
-          const sashGlass = document.querySelector('#bsc-sash-glass');
-          const sashHandleL = document.querySelector('#sash-handle-l');
-          const sashHandleR = document.querySelector('#sash-handle-r');
-          const airflowGroup = document.querySelector('#airflow-arrows');
-          const sprayMist = document.querySelector('#spray-mist');
-          const sprayBottle = document.querySelector('#spray-bottle');
-          const sprayClickables = document.querySelectorAll('.spray-clickable');
-          const wipeCloth = document.querySelector('#wipe-cloth');
-          const glovesItem = document.querySelector('#gloves-item');
-          const glovesClickables = document.querySelectorAll('.glove-clickable');
-          const workSurface = document.querySelector('#work-surface');
-          const statusText = document.querySelector('#bsc-status-text');
-          const readyLed = document.querySelector('#ready-led');
-
-          const btnLed = document.querySelector('#btn-led');
-          const btnUv = document.querySelector('#btn-uv');
-          const btnFan = document.querySelector('#btn-fan');
-          const btnSash = document.querySelector('#btn-sash');
-
-          const glovesRestPos = '1.65 0.945 0.44';
-          const wipeRestPos = '1.86 0.945 0.14';
-
-          let ledOn = true;
-          let uvOn = false;
-          let fanOn = true;
-          let sashOpen = true;
-          let gloved = false;
-          let sprayed = false;
-          let cleaned = false;
-          let sprayTimers = [];
-
-          function clearSprayTimers() {
-            sprayTimers.forEach(function (id) {
-              clearTimeout(id);
-            });
-            sprayTimers = [];
-          }
-
-          function playSingleSprayBurst() {
-            if (sprayBottle) {
-              sprayBottle.removeAttribute('animation__tilt');
-              sprayBottle.setAttribute(
-                'animation__tilt',
-                'property: rotation; from: 0 0 0; to: 0 0 16; dur: 200; dir: alternate; loop: 1; easing: easeInOutQuad'
-              );
-            }
-
-            if (sprayMist) {
-              sprayMist.setAttribute('visible', true);
-              sprayMist.removeAttribute('animation__mist');
-              sprayMist.setAttribute(
-                'animation__mist',
-                'property: scale; from: 0.25 0.25 0.25; to: 1.55 1.15 1.55; dur: 420; easing: easeOutQuad'
-              );
-              const hideTimer = setTimeout(function () {
-                sprayMist.setAttribute('visible', false);
-              }, 430);
-              sprayTimers.push(hideTimer);
-            }
-          }
-
-          function updateStatus(msg, colorOverride) {
-            if (readyLed) {
-              if (fanOn && sashOpen) {
-                readyLed.setAttribute('color', '#00E676');
-              } else if (fanOn || sashOpen) {
-                readyLed.setAttribute('color', '#F44336');
-              } else {
-                readyLed.setAttribute('color', '#546E7A');
-              }
-            }
-
-            if (!statusText) return;
-
-            if (msg) {
-              statusText.setAttribute('value', msg);
-              statusText.setAttribute('color', colorOverride || '#FFEB3B');
-              return;
-            }
-
-            const gloveState = gloved ? 'ON' : 'OFF';
-            const cleanState = cleaned ? 'CLEANED' : sprayed ? 'SPRAYED' : 'RAW';
-            statusText.setAttribute(
-              'value',
-              `GLOVES: ${gloveState}\nWORKTOP: ${cleanState}\nSTATUS: READY`
-            );
-            statusText.setAttribute('color', cleaned ? '#69F0AE' : '#80D8FF');
-          }
-
-          function putOnGloves() {
-            if (gloved) {
-              updateStatus('GLOVES ALREADY ON\nClick SPRAY bottle\nto disinfect', '#80D8FF');
-              return;
-            }
-            gloved = true;
-            if (glovesItem) {
-              glovesItem.removeAttribute('animation__don');
-              glovesItem.setAttribute(
-                'animation__don',
-                `property: position; from: ${glovesRestPos}; to: 1.65 1.02 0.44; dur: 350; dir: alternate; loop: 1; easing: easeInOutQuad`
-              );
-              setTimeout(function () {
-                glovesItem.setAttribute('position', glovesRestPos);
-              }, 720);
-            }
-            updateStatus('GLOVES ON!\nClick SPRAY bottle\nto spray 70% EtOH', '#69F0AE');
-          }
-
-          function triggerSpray() {
-            if (!fanOn || !sashOpen) {
-              updateStatus('WARNING:\nFAN ON & SASH\nOPEN first!', '#FFEB3B');
-              return;
-            }
-            if (!gloved) {
-              updateStatus('WARNING:\nPut on GLOVES\nfirst!', '#FFEB3B');
-              return;
-            }
-            sprayed = true;
-            clearSprayTimers();
-
-            const burstCount = 3;
-            const intervalMs = 500;
-
-            for (let i = 0; i < burstCount; i++) {
-              const timerId = setTimeout(function () {
-                playSingleSprayBurst();
-              }, i * intervalMs);
-              sprayTimers.push(timerId);
-            }
-
-            const doneTimer = setTimeout(function () {
-              if (sprayBottle) sprayBottle.setAttribute('rotation', '0 0 0');
-              if (sprayMist) sprayMist.setAttribute('visible', false);
-              updateStatus('SPRAYED 70%\nClick CLOTH\nto wipe surface', '#81D4FA');
-            }, burstCount * intervalMs);
-            sprayTimers.push(doneTimer);
-
-            updateStatus('SPRAYING 70%...\n(0.5s interval)', '#81D4FA');
-          }
-
-          function triggerWipe() {
-            if (!fanOn || !sashOpen) {
-              updateStatus('WARNING:\nFAN ON & SASH\nOPEN first!', '#FFEB3B');
-              return;
-            }
-            if (!gloved) {
-              updateStatus('WARNING:\nPut on GLOVES\nfirst!', '#FFEB3B');
-              return;
-            }
-            if (!sprayed) {
-              updateStatus('NOTE:\nClick SPRAY bottle\nbefore wiping!', '#FFEB3B');
-              return;
-            }
-            if (wipeCloth) {
-              wipeCloth.removeAttribute('animation__wipe');
-              wipeCloth.setAttribute(
-                'animation__wipe',
-                `property: position; from: ${wipeRestPos}; to: -0.85 0.90 -0.10; dur: 2400; dir: alternate; loop: 1; easing: easeInOutSine`
-              );
-              setTimeout(function () {
-                wipeCloth.setAttribute('position', wipeRestPos);
-              }, 4850);
-            }
-            cleaned = true;
-            if (workSurface) {
-              workSurface.setAttribute('color', '#607D8B');
-            }
-            updateStatus('CLEANED!\nReady for cell\nculture work', '#69F0AE');
-          }
-
-          if (btnLed) {
-            btnLed.addEventListener('click', function () {
-              ledOn = !ledOn;
-              if (ledLight) ledLight.setAttribute('light', 'intensity', ledOn ? 0.35 : 0);
-              btnLed.setAttribute('color', ledOn ? '#4CAF50' : '#ECEFF1');
-              updateStatus();
-            });
-          }
-
-          if (btnUv) {
-            btnUv.addEventListener('click', function () {
-              if (sashOpen && !uvOn) {
-                updateStatus('WARNING:\nClose SASH\nbefore UV!', '#FFEB3B');
-                return;
-              }
-              uvOn = !uvOn;
-              if (uvLight) {
-                uvLight.setAttribute('visible', uvOn);
-                uvLight.setAttribute('light', 'intensity', uvOn ? 0.8 : 0);
-              }
-              btnUv.setAttribute('color', uvOn ? '#9C27B0' : '#ECEFF1');
-              updateStatus();
-            });
-          }
-
-          if (btnFan) {
-            btnFan.addEventListener('click', function () {
-              if (fanOn && sashOpen) {
-                updateStatus('WARNING:\nClose SASH\nbefore FAN OFF!', '#FFEB3B');
-                return;
-              }
-              fanOn = !fanOn;
-              if (airflowGroup) airflowGroup.setAttribute('visible', fanOn);
-              btnFan.setAttribute('color', fanOn ? '#03A9F4' : '#ECEFF1');
-              updateStatus();
-            });
-          }
-
-          if (btnSash) {
-            btnSash.addEventListener('click', function () {
-              if (!sashOpen && !fanOn) {
-                updateStatus('WARNING:\nTurn ON FAN\nbefore SASH!', '#FFEB3B');
-                return;
-              }
-
-              sashOpen = !sashOpen;
-              if (sashOpen) {
-                if (uvOn) {
-                  uvOn = false;
-                  if (uvLight) {
-                    uvLight.setAttribute('visible', false);
-                    uvLight.setAttribute('light', 'intensity', 0);
-                  }
-                  if (btnUv) btnUv.setAttribute('color', '#ECEFF1');
-                }
-                if (sashGlass) {
-                  sashGlass.setAttribute('animation__pos', 'property: position; to: 0 1.48 0.37; dur: 600; easing: easeInOutQuad');
-                  sashGlass.setAttribute('animation__h', 'property: height; to: 0.64; dur: 600; easing: easeInOutQuad');
-                }
-                if (sashHandleL) {
-                  sashHandleL.setAttribute('animation__hpl', 'property: position; to: -0.35 1.18 0.40; dur: 600; easing: easeInOutQuad');
-                }
-                if (sashHandleR) {
-                  sashHandleR.setAttribute('animation__hpr', 'property: position; to: 0.35 1.18 0.40; dur: 600; easing: easeInOutQuad');
-                }
-                btnSash.setAttribute('color', '#FF9800');
-              } else {
-                if (sashGlass) {
-                  sashGlass.setAttribute('animation__pos', 'property: position; to: 0 1.34 0.37; dur: 600; easing: easeInOutQuad');
-                  sashGlass.setAttribute('animation__h', 'property: height; to: 0.92; dur: 600; easing: easeInOutQuad');
-                }
-                if (sashHandleL) {
-                  sashHandleL.setAttribute('animation__hpl', 'property: position; to: -0.35 0.91 0.40; dur: 600; easing: easeInOutQuad');
-                }
-                if (sashHandleR) {
-                  sashHandleR.setAttribute('animation__hpr', 'property: position; to: 0.35 0.91 0.40; dur: 600; easing: easeInOutQuad');
-                }
-                btnSash.setAttribute('color', '#ECEFF1');
-              }
-              updateStatus();
-            });
-          }
-
-          glovesClickables.forEach(function (el) {
-            el.addEventListener('click', function (evt) {
-              evt.stopPropagation();
-              putOnGloves();
-            });
-          });
-
-          sprayClickables.forEach(function (el) {
-            el.addEventListener('click', function (evt) {
-              evt.stopPropagation();
-              triggerSpray();
-            });
-          });
-
-          if (wipeCloth) {
-            wipeCloth.addEventListener('click', function (evt) {
-              evt.stopPropagation();
-              triggerWipe();
-            });
-          }
-
-          updateStatus();
-        }
-      });
-    </script>
-  </head>
-  <body>
-    <a-scene cursor="rayOrigin: mouse" raycaster="objects: .clickable">
-      <a-sky color="#E8EEF2"></a-sky>
-
-      <a-light type="ambient" intensity="0.35" color="#FFFFFF"></a-light>
-      <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
-
-      <a-entity id="rig" position="0.25 0 0.95">
-        <a-camera position="0 1.55 0"></a-camera>
-      </a-entity>
-
-      <a-entity laser-controls="hand: right" raycaster="objects: .clickable"></a-entity>
-      <a-entity laser-controls="hand: left" raycaster="objects: .clickable"></a-entity>
-
-      <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
-
-      <a-entity id="bsc-unit" bsc-cleaning-controller position="0 0 -1.5">
-        <!-- ขาตั้งโครงเหล็กสีขาว 4 ขา -->
-        <a-box position="-1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
-        <a-box position="1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
-        <a-box position="-1.20 0.41 -0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
-        <a-box position="1.20 0.41 -0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
-        <a-box position="-1.20 0.32 0" width="0.045" height="0.05" depth="0.66" color="#ECEFF1"></a-box>
-        <a-box position="1.20 0.32 0" width="0.045" height="0.05" depth="0.66" color="#ECEFF1"></a-box>
-        <a-box position="-1.20 0.72 0" width="0.045" height="0.05" depth="0.66" color="#ECEFF1"></a-box>
-        <a-box position="1.20 0.72 0" width="0.045" height="0.05" depth="0.66" color="#ECEFF1"></a-box>
-        <a-box position="0 0.32 -0.33" width="2.40" height="0.06" depth="0.045" color="#E0E5E8"></a-box>
-
-        <!-- พื้นโต๊ะทำงานสเตนเลส -->
-        <a-box id="work-surface" position="0 0.85 0" width="2.54" height="0.06" depth="0.80" color="#546E7A" material="metalness: 0.35; roughness: 0.45;"></a-box>
-        <a-box position="0 0.882 0.33" width="2.42" height="0.01" depth="0.08" color="#37474F"></a-box>
-        <a-box position="0 0.882 -0.32" width="2.42" height="0.01" depth="0.06" color="#37474F"></a-box>
-
-        <!-- โต๊ะข้าง BSC ด้านขวา -->
-        <a-entity id="side-table" position="1.72 0 0.24">
-          <a-box position="0 0.918 0" width="0.72" height="0.03" depth="0.74" color="#ECEFF1" material="roughness: 0.4;"></a-box>
-          <a-box position="-0.32 0.45 0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
-          <a-box position="0.32 0.45 0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
-          <a-box position="-0.32 0.45 -0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
-          <a-box position="0.32 0.45 -0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
-          <a-box position="-0.32 0.30 0" width="0.035" height="0.035" depth="0.66" color="#CFD8DC"></a-box>
-          <a-box position="0.32 0.30 0" width="0.035" height="0.035" depth="0.66" color="#CFD8DC"></a-box>
-          <a-box position="0 0.30 -0.33" width="0.64" height="0.04" depth="0.035" color="#CFD8DC"></a-box>
-        </a-entity>
-
-        <!-- กล่องถุงมือวางไว้หน้าสุดบนโต๊ะข้าง -->
-        <a-entity id="gloves-item" position="1.65 0.945 0.44">
-          <a-box class="clickable glove-clickable" position="0 0.012 0" width="0.14" height="0.024" depth="0.16" color="#4FC3F7"></a-box>
-          <a-box class="clickable glove-clickable" position="0.03 0.028 0.01" rotation="0 12 0" width="0.11" height="0.016" depth="0.13" color="#29B6F6"></a-box>
-        </a-entity>
-
-        <!-- ผนังด้านหลังและด้านข้าง -->
-        <a-box position="0 1.34 -0.38" width="2.54" height="0.92" depth="0.04" color="#B3E5FC"></a-box>
-        <a-box position="-1.25 1.34 0" width="0.04" height="0.92" depth="0.80" color="#81D4FA"></a-box>
-        <a-box position="1.25 1.34 0" width="0.04" height="0.92" depth="0.80" color="#81D4FA"></a-box>
-        <a-box position="-1.275 1.60 0" width="0.015" height="1.44" depth="0.80" color="#F5F7F8"></a-box>
-        <a-box position="1.275 1.60 0" width="0.015" height="1.44" depth="0.80" color="#F5F7F8"></a-box>
-
-        <!-- ขอบสีฟ้าด้านหน้าซ้าย-ขวา -->
-        <a-box position="-1.25 1.34 0.395" width="0.055" height="0.94" depth="0.04" color="#2196F3"></a-box>
-        <a-box position="1.25 1.34 0.395" width="0.055" height="0.94" depth="0.04" color="#2196F3"></a-box>
-
-        <!-- เต้ารับปลั๊กไฟ -->
-        <a-box position="-0.75 1.08 -0.355" width="0.18" height="0.10" depth="0.025" color="#263238"></a-box>
-        <a-box position="0.75 1.08 -0.355" width="0.18" height="0.10" depth="0.025" color="#263238"></a-box>
-
-        <!-- ส่วนหัวตู้ด้านบน + โลโก้ -->
-        <a-box position="0 2.26 0" width="2.54" height="0.62" depth="0.80" color="#F2F4F5"></a-box>
-        <a-box position="0 1.94 0.405" width="2.54" height="0.03" depth="0.02" color="#2196F3"></a-box>
-        <a-text value="thermo" position="-0.31 2.40 0.405" width="2.2" color="#D32F2F"></a-text>
-        <a-text value="scientific" position="0.01 2.40 0.405" width="2.2" color="#455A64"></a-text>
-        <a-text value="1300 SERIES A2" position="0.72 2.02 0.405" width="1.2" color="#1976D2"></a-text>
-
-        <!-- แผงควบคุมเอียงด้านหน้า -->
-        <a-entity position="0 1.83 0.44" rotation="10 0 0">
-          <a-box position="0 0 0" width="2.54" height="0.22" depth="0.12" color="#ECEFF1"></a-box>
-          <a-plane position="0.58 0 0.062" width="1.18" height="0.16" color="#1976D2"></a-plane>
-
-          <a-plane position="0.30 0 0.064" width="0.54" height="0.13" color="#102027"></a-plane>
-          <a-sphere id="ready-led" position="0.075 0.038 0.068" radius="0.014" color="#00E676"></a-sphere>
-          <a-text
-            id="bsc-status-text"
-            value="GLOVES: OFF\nWORKTOP: RAW\nSTATUS: READY"
-            position="0.105 0 0.067"
-            width="0.46"
-            wrap-count="24"
-            line-height="52"
-            color="#80D8FF"
-          ></a-text>
-
-          <a-box id="btn-led" class="clickable" position="0.68 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#4CAF50"></a-box>
-          <a-text value="LED" position="0.648 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
-
-          <a-box id="btn-uv" class="clickable" position="0.80 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
-          <a-text value="UV" position="0.775 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
-
-          <a-box id="btn-fan" class="clickable" position="0.92 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#03A9F4"></a-box>
-          <a-text value="FAN" position="0.888 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
-
-          <a-box id="btn-sash" class="clickable" position="1.04 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#FF9800"></a-box>
-          <a-text value="SASH" position="0.998 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
-        </a-entity>
-
-        <!-- ไฟ LED และไฟ UV -->
-        <a-entity id="bsc-led-light" light="type: point; intensity: 0.35; distance: 4.0; color: #E1F5FE" position="0 1.72 0"></a-entity>
-        <a-entity id="bsc-uv-light" visible="false" light="type: point; intensity: 0; distance: 4.0; color: #E040FB" position="0 1.72 0"></a-entity>
-
-        <!-- กระจกบานหน้า -->
-        <a-entity id="bsc-sash-group">
-          <a-box
-            id="bsc-sash-glass"
-            position="0 1.48 0.37"
-            width="2.44"
-            height="0.64"
-            depth="0.015"
-            color="#B3E5FC"
-            material="opacity: 0.28; transparent: true;"
-          ></a-box>
-          <a-box id="sash-handle-l" position="-0.35 1.18 0.40" width="0.22" height="0.025" depth="0.04" color="#B0BEC5"></a-box>
-          <a-box id="sash-handle-r" position="0.35 1.18 0.40" width="0.22" height="0.025" depth="0.04" color="#B0BEC5"></a-box>
-        </a-entity>
-
-        <!-- ไอคอนลมโค้งม้วนจำลองทิศทางลม Downflow -->
-        <a-entity id="airflow-arrows" visible="true">
-          <a-plane
-            wind-swirl-texture="color: #00B0FF; size: 512"
-            position="-0.70 1.45 0"
-            width="0.36"
-            height="0.36"
-            material="transparent: true; alphaTest: 0.05; side: double;"
-            animation="property: position; from: -0.70 1.66 0; to: -0.70 1.04 0; dur: 2200; dir: alternate; loop: true; easing: easeInOutSine"
-          ></a-plane>
-          <a-plane
-            wind-swirl-texture="color: #00B0FF; size: 512"
-            position="0 1.45 0"
-            width="0.36"
-            height="0.36"
-            material="transparent: true; alphaTest: 0.05; side: double;"
-            animation="property: position; from: 0 1.66 0; to: 0 1.04 0; dur: 2200; dir: alternate; loop: true; delay: 400; easing: easeInOutSine"
-          ></a-plane>
-          <a-plane
-            wind-swirl-texture="color: #00B0FF; size: 512"
-            position="0.70 1.45 0"
-            width="0.36"
-            height="0.36"
-            material="transparent: true; alphaTest: 0.05; side: double;"
-            animation="property: position; from: 0.70 1.66 0; to: 0.70 1.04 0; dur: 2200; dir: alternate; loop: true; delay: 800; easing: easeInOutSine"
-          ></a-plane>
         </a-entity>
 
         <!-- เอฟเฟกต์ละอองสเปรย์แอลกอฮอล์ บริเวณใกล้ช่องเปิดของ sash ด้านหน้าตู้ -->
