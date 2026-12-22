@@ -11,6 +11,8 @@
         --primary: #1976d2;
         --primary-dark: #115293;
         --accent: #009688;
+        --practice: #5c6bc0;
+        --practice-dark: #3949ab;
         --text: #263238;
         --muted: #546e7a;
         --border: #cfd8dc;
@@ -108,6 +110,11 @@
         color: var(--accent);
       }
 
+      .badge.practice {
+        background: #e8eaf6;
+        color: var(--practice);
+      }
+
       .card h2 {
         font-size: 1.25rem;
         margin-bottom: 0.5rem;
@@ -142,6 +149,14 @@
 
       .btn.secondary:hover {
         background: #00796b;
+      }
+
+      .btn.practice {
+        background: var(--practice);
+      }
+
+      .btn.practice:hover {
+        background: var(--practice-dark);
       }
 
       .note {
@@ -181,7 +196,6 @@
               พร้อมระบบแจ้งเตือนความปลอดภัยเบื้องต้น
             </p>
           </div>
-          <!-- เปลี่ยนชื่อไฟล์ให้ตรงกับไฟล์บทที่ 1 ของคุณ -->
           <a href="lesson1.html" class="btn">เข้าสู่บทเรียนที่ 1</a>
         </div>
 
@@ -194,13 +208,24 @@
               ฝึกขั้นตอนการสวมถุงมือ (Gloves) การฉีดพ่นแอลกอฮอล์ 70% และการเช็ดทำความสะอาดพื้นโต๊ะสเตนเลสภายในตู้ก่อนเริ่มงาน
             </p>
           </div>
-          <!-- เปลี่ยนชื่อไฟล์ให้ตรงกับไฟล์บทที่ 2 ของคุณ -->
           <a href="lesson2.html" class="btn secondary">เข้าสู่บทเรียนที่ 2</a>
+        </div>
+
+        <!-- ภาคปฏิบัติที่ 1 -->
+        <div class="card">
+          <div>
+            <span class="badge practice">Practice 1</span>
+            <h2>ฝึกปฏิบัติเปิด-ปิดระบบและลำดับขั้นตอน</h2>
+            <p>
+              ทดลองลำดับการเปิดใช้งาน (FAN → SASH → LED) และการปิดระบบพร้อมฆ่าเชื้อ UV 30 นาทีด้วย Hand Tracking หรือ Controller
+            </p>
+          </div>
+          <a href="practice1.html" class="btn practice">เข้าสู่ภาคปฏิบัติที่ 1</a>
         </div>
       </div>
 
       <div class="note">
-        <strong>คำแนะนำการใช้งาน:</strong> สามารถคลิกเลือกอุปกรณ์และปุ่มควบคุมได้โดยตรงด้วยเมาส์ หรือใช้ Controller (Laser) บนแว่น VR
+        <strong>คำแนะนำการใช้งาน:</strong> สามารถคลิกเลือกอุปกรณ์และปุ่มควบคุมได้โดยตรงด้วยเมาส์ หรือใช้ Controller (Laser) / Hand Tracking บนแว่น VR
       </div>
     </main>
 
