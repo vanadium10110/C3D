@@ -263,26 +263,26 @@
             if (!gloved) {
               return {
                 badge: 'STEP 1 / 3',
-                short: '1. GLOVES',
+                short: '1. WEAR GLOVES',
                 hint: 'ขั้นตอนที่ 1: คลิกหรือเล็งที่ "กล่องถุงมือ" บนโต๊ะข้างเพื่อสวมถุงมือ'
               };
             }
             if (!sprayed) {
               return {
                 badge: 'STEP 2 / 3',
-                short: '2. SPRAY',
+                short: '2. SPRAY 70% EtOH',
                 hint: 'ขั้นตอนที่ 2: คลิกหรือเล็งที่ "ขวดสเปรย์" เพื่อฉีดแอลกอฮอล์ 70%'
               };
             }
             if (!cleaned) {
               return {
                 badge: 'STEP 3 / 3',
-                short: '3. WIPE',
+                short: '3. WIPE WORKING AREA',
                 hint: 'ขั้นตอนที่ 3: คลิกหรือเล็งที่ "ผ้าเช็ด" เพื่อเช็ดพื้นโต๊ะจากด้านในออกด้านหน้า'
               };
             }
             return {
-              badge: 'COMPLETED',
+              badge: 'WORKING AREA',
               short: 'CLEANED!',
               hint: 'ทำความสะอาดเสร็จสมบูรณ์แล้ว สามารถกด "เริ่มฝึกใหม่" เพื่อทบทวนซ้ำได้'
             };
@@ -536,7 +536,7 @@
               return;
             }
             if (!gloved) {
-              syncGuidance('GLOVES FIRST', '#FFEB3B');
+              syncGuidance('WEAR GLOVES FIRST', '#FFEB3B');
               if (hudHintText) hudHintText.textContent = 'คำใบ้: แนะนำให้สวมถุงมือ (ขั้นตอนที่ 1) ก่อนฉีดสเปรย์';
               return;
             }
@@ -571,12 +571,12 @@
               return;
             }
             if (!gloved) {
-              syncGuidance('GLOVES FIRST', '#FFEB3B');
+              syncGuidance('WEAR GLOVES FIRST', '#FFEB3B');
               if (hudHintText) hudHintText.textContent = 'คำใบ้: สวมถุงมือก่อนเช็ดพื้นโต๊ะ';
               return;
             }
             if (!sprayed) {
-              syncGuidance('SPRAY FIRST', '#FFEB3B');
+              syncGuidance('SPRAY EtOH FIRST', '#FFEB3B');
               if (hudHintText) hudHintText.textContent = 'คำใบ้: ฉีดสเปรย์แอลกอฮอล์ลงบนพื้นโต๊ะก่อนใช้ผ้าเช็ด';
               return;
             }
