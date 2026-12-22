@@ -83,6 +83,7 @@
           let blowerFilter = null;
           let blowerHumOsc = null;
           let blowerHumGain = null;
+          let audioUnlocked = false;
 
           function ensureBlowerAudio() {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -137,7 +138,12 @@
             }
 
             if (audioCtx.state === 'suspended') {
-              audioCtx.resume().catch(function () {});
+              audioCtx.resume().then(function () {
+                audioUnlocked = true;
+                if (fanOn) setBlowerSound(true, true);
+              }).catch(function () {});
+            } else if (audioCtx.state === 'running') {
+              audioUnlocked = true;
             }
             return audioCtx;
           }
@@ -428,22 +434,33 @@
             });
           }
 
-          document.addEventListener(
-            'pointerdown',
-            function () {
-              if (fanOn) setBlowerSound(true, true);
-            },
-            { once: true }
-          );
+          // พยายามเริ่มเสียง blower ทันทีตั้งแต่เปิดหน้า (ถ้าเบราว์เซอร์อนุญาต)
+          if (fanOn) {
+            setBlowerSound(true, true);
+          }
+
+          // Fallback ปลดล็อกเฉพาะกรณีเบราว์เซอร์บล็อก autoplay ไว้ตอนแรก
+          function unlockOnce() {
+            if (audioUnlocked) return;
+            ensureBlowerAudio();
+            if (fanOn) setBlowerSound(true, true);
+          }
+          ['pointerdown', 'touchstart', 'keydown'].forEach(function (evName) {
+            window.addEventListener(evName, unlockOnce, { once: true, capture: true });
+          });
 
           const sceneEl = this.el.sceneEl;
           const homeNavBar = document.querySelector('#home-nav-bar');
-          if (sceneEl && homeNavBar) {
+          if (sceneEl) {
+            sceneEl.addEventListener('loaded', function () {
+              if (fanOn) setBlowerSound(true, true);
+            });
             sceneEl.addEventListener('enter-vr', function () {
-              homeNavBar.classList.add('xr-hidden');
+              if (homeNavBar) homeNavBar.classList.add('xr-hidden');
+              if (fanOn) setBlowerSound(true, true);
             });
             sceneEl.addEventListener('exit-vr', function () {
-              homeNavBar.classList.remove('xr-hidden');
+              if (homeNavBar) homeNavBar.classList.remove('xr-hidden');
             });
           }
 
