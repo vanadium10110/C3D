@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Thermo 1300 Series A2 - Lesson 3: Sash Lift Practice</title>
+    <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+    <style>
+      .guide-hud {
+        position: fixed;
+        top: calc(14px + env(safe-area-inset-top, 0px));
+        left: calc(14px + env(safe-area-inset-left, 0px));
+        z-index: 9998;
+        max-width: 420px;
+        padding: 12px 16px;
+        border-radius: 14px;
+        background: rgba(16, 32, 39, 0.92);
+        color: #ffffff;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+        border: 1px solid rgba(128, 216, 255, 0.28);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+        backdrop-filter: blur(6px);
+      }
+
+      .guide-hud .hud-step {
+        display: inline-block;
+        padding: 2px 10px;
+        border-radius: 999px;
+        background: rgba(3, 169, 244, 0.22);
+        color: #80d8ff;
+        font-size: 11px;
+        font-weight: 700;
+        margin-bottom: 6px;
+      }
+
+      .guide-hud .hud-step.is-ok {
+        background: rgba(0, 230, 118, 0.22);
+        color: #69f0ae;
+      }
+
+      .guide-hud .hud-hint {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #e0f7fa;
+      }
+
+      .progress-track {
+        margin-top: 8px;
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        overflow: hidden;
+      }
+
+      .progress-fill {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, #03a9f4, #00e676);
+        transition: width 0.08s linear;
+      }
+
+      .home-nav-bar {
+        position: fixed;
+        left: 50%;
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%);
+        z-index: 9999;
+      }
+
+      .home-nav-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: 999px;
+        background: rgba(16, 32, 39, 0.9);
+        color: #ffffff;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+      }
+
+      .xr-hidden {
+        display: none !important;
+      }
+    </style>
+    <script>
+      AFRAME.registerComponent('xr-camera-height-scale', {
+        schema: {
+          desktopY: { type: 'number', default: 0 }
+        },
+        init: function () {
+          const sceneEl = this.el.sceneEl;
+          this.el.object3D.position.y = this.data.desktopY;
+          sceneEl.addEventListener('enter-vr', () => {
+            this.el.object3D.position.y = 0;
+          });
+          sceneEl.addEventListener('exit-vr', () => {
+            this.el.object3D.position.y = this.data.desktopY;
+          });
+        }
+      });
+
+      AFRAME.registerComponent('hand-tip-tracker', {
+        init: function () {
+          this.hands = [
+            { el: document.querySelector('#left-hand'), handedness: 'left' },
+            { el: document.querySelector('#right-hand'), handedness: 'right' }
+          ];
+          this.positions = [new THREE.Vector3(), new THREE.Vector3()];
+          this.active = [false, false];
+          this.tmpVec = new THREE.Vector3();
+          this.rigMatrix = new THREE.Matrix4();
+        },
+        tick: function () {
+          const sceneEl = this.el;
+          const isVR = sceneEl.is('vr-mode');
+          const frame = sceneEl.frame;
+          const renderer = sceneEl.renderer;
+          const xr = renderer && renderer.xr;
+          const session = sceneEl.xrSession;
+          const refSpace = xr && xr.getReferenceSpace ? xr.getReferenceSpace() : null;
+          const rig = sceneEl.querySelector('#rig');
+
+          if (rig && rig.object3D) {
+            rig.object3D.updateMatrixWorld(true);
+            this.rigMatrix.copy(rig.object3D.matrixWorld);
+          } else {
+            this.rigMatrix.identity();
+          }
+
+          for (let i = 0; i < this.hands.length; i++) {
+            const { el: handEl, handedness } = this.hands[i];
+            this.active[i] = false;
+            if (!handEl || !handEl.object3D || !handEl.object3D.visible) continue;
+
+            let found = false;
+            const comp = handEl.components && handEl.components['hand-tracking-controls'];
+            if (comp && comp.jointEls) {
+              const tipEl = comp.jointEls['index-finger-tip'] || comp.jointEls['index-finger-phalanx-distal'];
+              if (tipEl && tipEl.object3D) {
+                tipEl.object3D.updateMatrixWorld(true);
+                tipEl.object3D.getWorldPosition(this.positions[i]);
+                found = true;
+              }
+            }
+
+            if (!found && isVR && frame && refSpace && session) {
+              for (const src of session.inputSources) {
+                if (!src.hand || src.handedness !== handedness) continue;
+                const tipJoint = src.hand.get('index-finger-tip');
+                if (!tipJoint) continue;
+                const pose = frame.getJointPose(tipJoint, refSpace);
+                if (pose && pose.transform) {
+                  this.tmpVec.set(
+                    pose.transform.position.x,
+                    pose.transform.position.y,
+                    pose.transform.position.z
+                  );
+                  this.tmpVec.applyMatrix4(this.rigMatrix);
+                  this.positions[i].copy(this.tmpVec);
+                  found = true;
+                  break;
+                }
+              }
+            }
+            if (found) this.active[i] = true;
+          }
+        }
+      });
+
+      AFRAME.registerComponent('sash-drag-lift', {
+        schema: {
+          minLift: { type: 'number', default: 0 },
+          maxLift: { type: 'number', default: 0.34 },
+          targetLift: { type: 'number', default: 0.26 },
+          tolerance: { type: 'number', default: 0.025 },
+          grabRadius: { type: 'number', default: 0.24 }
+        },
+        init: function () {
+          this.currentLift = 0;
+          this.completed = false;
+
+          this.draggingHandIndex = -1;
+          this.grabStartHandY = 0;
+          this.grabStartLift = 0;
+
+          this.pointerDragging = false;
+          this.pointerStartY = 0;
+          this.pointerStartLift = 0;
+
+          this.sashGlass = this.el.querySelector('#bsc-sash-glass');
+          this.handleL = this.el.querySelector('#sash-handle-l');
+          this.handleR = this.el.querySelector('#sash-handle-r');
+          this.grabZone = this.el.querySelector('#sash-grab-zone');
+          this.targetLine = this.el.querySelector('#sash-target-line');
+          this.validBadge = this.el.querySelector('#sash-valid-badge');
+          this.statusText = this.el.querySelector('#bsc-status-text');
+
+          this.hudStep = document.querySelector('#hud-step-badge');
+          this.hudHint = document.querySelector('#hud-hint-text');
+          this.progressFill = document.querySelector('#sash-progress-fill');
+
+          this.handleCenter = new THREE.Vector3();
+          this.baseGlassY = 1.34;
+          this.baseHandleY = 0.91;
+
+          this.playConfirmTone = () => {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            const ctx = new AudioCtx();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(660, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(990, ctx.currentTime + 0.14);
+            gain.gain.setValueAtTime(0.08, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.23);
+          };
+
+          if (this.grabZone) {
+            this.grabZone.addEventListener('mousedown', (e) => {
+              if (this.completed) return;
+              this.pointerDragging = true;
+              this.pointerStartY = e.clientY || 0;
+              this.pointerStartLift = this.currentLift;
+            });
+
+            this.grabZone.addEventListener('raycaster-intersected', () => {
+              this.rayHovering = true;
+            });
+            this.grabZone.addEventListener('raycaster-intersected-cleared', () => {
+              this.rayHovering = false;
+            });
+          }
+
+          window.addEventListener('mousemove', (e) => {
+            if (!this.pointerDragging || this.completed) return;
+            const dy = this.pointerStartY - (e.clientY || 0);
+            this.setLift(this.pointerStartLift + dy * 0.0022);
+          });
+
+          window.addEventListener('mouseup', () => {
+            this.pointerDragging = false;
+          });
+
+          const sceneEl = this.el.sceneEl;
+          sceneEl.addEventListener('triggerdown', () => {
+            if (this.rayHovering && !this.completed) {
+              const tracker = sceneEl.components && sceneEl.components['hand-tip-tracker'];
+              if (tracker) {
+                for (let i = 0; i < 2; i++) {
+                  if (tracker.active[i]) {
+                    this.draggingHandIndex = i;
+                    this.grabStartHandY = tracker.positions[i].y;
+                    this.grabStartLift = this.currentLift;
+                    break;
+                  }
+                }
+              }
+            }
+          });
+
+          sceneEl.addEventListener('triggerup', () => {
+            this.draggingHandIndex = -1;
+          });
+
+          this.setLift(0);
+        },
+        setLift: function (nextLift) {
+          this.currentLift = THREE.MathUtils.clamp(nextLift, this.data.minLift, this.data.maxLift);
+
+          if (this.sashGlass) {
+            this.sashGlass.setAttribute('position', `0 ${(this.baseGlassY + this.currentLift * 0.5).toFixed(3)} 0.37`);
+          }
+          if (this.handleL) {
+            this.handleL.setAttribute('position', `-0.35 ${(this.baseHandleY + this.currentLift).toFixed(3)} 0.40`);
+          }
+          if (this.handleR) {
+            this.handleR.setAttribute('position', `0.35 ${(this.baseHandleY + this.currentLift).toFixed(3)} 0.40`);
+          }
+          if (this.grabZone) {
+            this.grabZone.setAttribute('position', `0 ${(this.baseHandleY + this.currentLift).toFixed(3)} 0.41`);
+          }
+
+          const pct = Math.min(100, Math.round((this.currentLift / this.data.targetLift) * 100));
+          if (this.progressFill) this.progressFill.style.width = `${pct}%`;
+
+          const reached = this.currentLift >= this.data.targetLift - this.data.tolerance;
+          if (reached && !this.completed) {
+            this.completed = true;
+            this.draggingHandIndex = -1;
+            this.pointerDragging = false;
+            this.setLift(this.data.targetLift);
+            this.playConfirmTone();
+          }
+
+          if (this.validBadge) {
+            this.validBadge.setAttribute('visible', this.completed);
+          }
+          if (this.targetLine) {
+            this.targetLine.setAttribute('color', this.completed ? '#00E676' : '#FFD54F');
+          }
+          if (this.statusText) {
+            this.statusText.setAttribute(
+              'value',
+              this.completed ? 'SASH LIFT\nOK (TARGET)' : `SASH LIFT\n${pct}%`
+            );
+            this.statusText.setAttribute('color', this.completed ? '#69F0AE' : '#80D8FF');
+          }
+          if (this.hudStep) {
+            this.hudStep.textContent = this.completed ? 'COMPLETED ✓' : `LIFT ${pct}%`;
+            this.hudStep.classList.toggle('is-ok', this.completed);
+          }
+          if (this.hudHint) {
+            this.hudHint.textContent = this.completed
+              ? 'ยกบานกระจกถึงจุดกำหนดเรียบร้อยแล้ว'
+              : 'ใช้มือจับที่มือจับกระจกแล้วลากขึ้นไปยังเส้นเป้าหมายสีเหลือง';
+          }
+        },
+        tick: function () {
+          if (this.completed || !this.handleL) return;
+          const tracker = this.el.sceneEl && this.el.sceneEl.components && this.el.sceneEl.components['hand-tip-tracker'];
+          if (!tracker) return;
+
+          this.handleL.object3D.updateMatrixWorld(true);
+          this.handleL.object3D.getWorldPosition(this.handleCenter);
+
+          if (this.draggingHandIndex === -1) {
+            for (let i = 0; i < 2; i++) {
+              if (!tracker.active[i]) continue;
+              if (tracker.positions[i].distanceTo(this.handleCenter) <= this.data.grabRadius) {
+                this.draggingHandIndex = i;
+                this.grabStartHandY = tracker.positions[i].y;
+                this.grabStartLift = this.currentLift;
+                break;
+              }
+            }
+          } else {
+            const idx = this.draggingHandIndex;
+            if (!tracker.active[idx]) {
+              this.draggingHandIndex = -1;
+              return;
+            }
+            const deltaY = tracker.positions[idx].y - this.grabStartHandY;
+            this.setLift(this.grabStartLift + deltaY);
+          }
+        }
+      });
+    </script>
+  </head>
+  <body>
+    <aside id="guide-hud" class="guide-hud" aria-live="polite">
+      <div id="hud-step-badge" class="hud-step">LIFT 0%</div>
+      <p id="hud-hint-text" class="hud-hint">ใช้มือจับที่มือจับกระจกแล้วลากขึ้นไปยังเส้นเป้าหมายสีเหลือง</p>
+      <div class="progress-track">
+        <div id="sash-progress-fill" class="progress-fill"></div>
+      </div>
+    </aside>
+
+    <a-scene
+      hand-tip-tracker
+      cursor="rayOrigin: mouse"
+      raycaster="objects: .clickable"
+      webxr="requiredFeatures: local-floor; optionalFeatures: hand-tracking, bounded-floor"
+    >
+      <a-sky color="#E8EEF2"></a-sky>
+      <a-light type="ambient" intensity="0.45" color="#FFFFFF"></a-light>
+      <a-light type="directional" position="2 4 3" intensity="0.4"></a-light>
+
+      <a-entity id="rig" xr-camera-height-scale="desktopY: 0" position="0 0 0.35">
+        <a-camera position="0 1.55 0"></a-camera>
+        <a-entity id="left-laser" laser-controls="hand: left" raycaster="objects: .clickable; showLine: true; far: 8"></a-entity>
+        <a-entity id="right-laser" laser-controls="hand: right" raycaster="objects: .clickable; showLine: true; far: 8"></a-entity>
+        <a-entity id="left-hand" hand-tracking-controls="hand: left; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
+        <a-entity id="right-hand" hand-tracking-controls="hand: right; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
+      </a-entity>
+
+      <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
+
+      <a-entity id="bsc-unit" sash-drag-lift="minLift: 0; maxLift: 0.34; targetLift: 0.26; tolerance: 0.025; grabRadius: 0.26" position="0 0 -1.5">
+        <a-box position="0 0.85 0" width="2.54" height="0.06" depth="0.80" color="#546E7A"></a-box>
+        <a-box position="0 1.34 -0.38" width="2.54" height="0.92" depth="0.04" color="#B3E5FC"></a-box>
+        <a-box position="-1.25 1.34 0" width="0.04" height="0.92" depth="0.80" color="#81D4FA"></a-box>
+        <a-box position="1.25 1.34 0" width="0.04" height="0.92" depth="0.80" color="#81D4FA"></a-box>
+        <a-box position="0 2.26 0" width="2.54" height="0.62" depth="0.80" color="#F2F4F5"></a-box>
+
+        <a-entity position="0 1.83 0.44" rotation="10 0 0">
+          <a-box width="2.54" height="0.22" depth="0.12" color="#ECEFF1"></a-box>
+          <a-plane position="0.30 0 0.064" width="0.54" height="0.13" color="#102027"></a-plane>
+          <a-text id="bsc-status-text" value="SASH LIFT\n0%" position="0.11 0 0.068" width="0.45" color="#80D8FF"></a-text>
+        </a-entity>
+
+        <!-- เส้นระดับเป้าหมายที่ต้องยกกระจกให้ถึง -->
+        <a-box id="sash-target-line" position="0 1.17 0.405" width="2.38" height="0.014" depth="0.01" color="#FFD54F"></a-box>
+
+        <!-- บานกระจก + มือจับสำหรับลากขึ้น -->
+        <a-entity id="bsc-sash-group">
+          <a-box id="bsc-sash-glass" position="0 1.34 0.37" width="2.44" height="0.84" depth="0.015" color="#B3E5FC" material="opacity: 0.28; transparent: true;"></a-box>
+          <a-box id="sash-handle-l" position="-0.35 0.91 0.40" width="0.26" height="0.032" depth="0.05" color="#90A4AE"></a-box>
+          <a-box id="sash-handle-r" position="0.35 0.91 0.40" width="0.26" height="0.032" depth="0.05" color="#90A4AE"></a-box>
+          <a-plane id="sash-grab-zone" class="clickable" position="0 0.91 0.41" width="1.15" height="0.16" color="#FFFFFF" material="opacity: 0.001; transparent: true; side: double;"></a-plane>
+        </a-entity>
+
+        <!-- ไอคอนถูกต้อง (วงแหวนเขียว + เครื่องหมายถูก ✓) -->
+        <a-entity id="sash-valid-badge" visible="false" position="0 1.44 0.56">
+          <a-ring radius-inner="0.085" radius-outer="0.105" color="#00E676" material="side: double;"></a-ring>
+          <a-circle radius="0.084" color="#0E2A1E" material="opacity: 0.9; transparent: true; side: double;"></a-circle>
+          <a-box position="-0.025 -0.008 0.006" rotation="0 0 -42" width="0.045" height="0.016" depth="0.008" color="#69F0AE"></a-box>
+          <a-box position="0.022 0.01 0.006" rotation="0 0 46" width="0.095" height="0.016" depth="0.008" color="#69F0AE"></a-box>
+        </a-entity>
+      </a-entity>
+    </a-scene>
+
+    <nav id="home-nav-bar" class="home-nav-bar">
+      <a href="index.html" class="home-nav-btn">← กลับเมนูหลัก</a>
+    </nav>
+  </body>
+</html>
