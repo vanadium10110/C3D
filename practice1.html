@@ -209,6 +209,14 @@
           const resultDesc = document.querySelector('#result-desc');
           const btnRestart = document.querySelector('#btn-restart');
 
+          // 3D UI สำหรับโหมด VR
+          const vrUiRoot = document.querySelector('#vr-ui-root');
+          const vrResultPanel = document.querySelector('#vr-result-panel');
+          const vrResultTitle = document.querySelector('#vr-result-title');
+          const vrResultDesc = document.querySelector('#vr-result-desc');
+          const vrBtnRestart = document.querySelector('#vr-btn-restart');
+          const vrBtnHome = document.querySelector('#vr-btn-home');
+
           const glovesRestPos = '1.65 0.945 0.44';
           const wipeRestPos = '1.86 0.945 0.14';
 
@@ -220,6 +228,7 @@
           let sprayed = false;
           let cleaned = false;
           let sprayTimers = [];
+          let inVR = false;
 
           // ระบบคะแนนสอบ: เริ่ม 100 ผิด 1 ครั้ง -10 ผิด 2 ครั้ง = ไม่ผ่าน
           let score = 100;
@@ -234,23 +243,32 @@
 
           function showResult(isPass, title, desc) {
             practiceEnded = true;
-            if (!resultOverlay || !resultCard || !resultBadge || !resultTitle || !resultDesc) return;
-            resultCard.classList.remove('is-pass', 'is-fail');
-            resultBadge.classList.remove('is-pass', 'is-fail');
 
-            if (isPass) {
-              resultCard.classList.add('is-pass');
-              resultBadge.classList.add('is-pass');
-              resultBadge.textContent = 'PASS';
-            } else {
-              resultCard.classList.add('is-fail');
-              resultBadge.classList.add('is-fail');
-              resultBadge.textContent = 'FAIL';
+            if (resultOverlay && resultCard && resultBadge && resultTitle && resultDesc) {
+              resultCard.classList.remove('is-pass', 'is-fail');
+              resultBadge.classList.remove('is-pass', 'is-fail');
+
+              if (isPass) {
+                resultCard.classList.add('is-pass');
+                resultBadge.classList.add('is-pass');
+                resultBadge.textContent = 'PASS';
+              } else {
+                resultCard.classList.add('is-fail');
+                resultBadge.classList.add('is-fail');
+                resultBadge.textContent = 'FAIL';
+              }
+
+              resultTitle.textContent = title;
+              resultDesc.textContent = desc;
+              resultOverlay.classList.remove('is-hidden');
             }
 
-            resultTitle.textContent = title;
-            resultDesc.textContent = desc;
-            resultOverlay.classList.remove('is-hidden');
+            if (vrResultPanel && vrResultTitle && vrResultDesc) {
+              vrResultTitle.setAttribute('value', isPass ? 'PASS' : 'FAIL');
+              vrResultTitle.setAttribute('color', isPass ? '#69F0AE' : '#FF5252');
+              vrResultDesc.setAttribute('value', `${title} (${score}/100)`);
+              vrResultPanel.setAttribute('visible', true);
+            }
           }
 
           function registerMistake() {
@@ -283,6 +301,7 @@
             if (sprayMist) sprayMist.setAttribute('visible', false);
 
             if (resultOverlay) resultOverlay.classList.add('is-hidden');
+            if (vrResultPanel) vrResultPanel.setAttribute('visible', false);
             updateScoreHud();
             updateStatus();
           }
@@ -654,18 +673,37 @@
             });
           }
 
+          if (vrBtnRestart) {
+            vrBtnRestart.addEventListener('click', function (evt) {
+              evt.stopPropagation();
+              resetPractice();
+            });
+          }
+
+          if (vrBtnHome) {
+            vrBtnHome.addEventListener('click', function (evt) {
+              evt.stopPropagation();
+              window.location.href = 'index.html';
+            });
+          }
+
           const sceneEl = this.el.sceneEl;
           const homeNavBar = document.querySelector('#home-nav-bar');
           if (sceneEl) {
             sceneEl.addEventListener('enter-vr', function () {
+              inVR = true;
               if (homeNavBar) homeNavBar.classList.add('xr-hidden');
               if (scoreHud) scoreHud.classList.add('xr-hidden');
+              if (vrUiRoot) vrUiRoot.setAttribute('visible', true);
+              if (vrResultPanel && practiceEnded) vrResultPanel.setAttribute('visible', true);
               dismissStartOverlay();
               if (fanOn) setBlowerSound(true, true);
             });
             sceneEl.addEventListener('exit-vr', function () {
+              inVR = false;
               if (homeNavBar) homeNavBar.classList.remove('xr-hidden');
               if (scoreHud) scoreHud.classList.remove('xr-hidden');
+              if (vrUiRoot) vrUiRoot.setAttribute('visible', false);
             });
           }
 
@@ -710,6 +748,24 @@
 
       <a-entity laser-controls="hand: right" raycaster="objects: .clickable"></a-entity>
       <a-entity laser-controls="hand: left" raycaster="objects: .clickable"></a-entity>
+
+      <!-- 3D UI เฉพาะโหมด VR: ปุ่มกลับเมนูหลักด้านล่าง + กล่องผลสอบตก/ผ่าน -->
+      <a-entity id="vr-ui-root" visible="false" position="0.25 0.95 0.15">
+        <a-entity id="vr-btn-home" class="clickable" position="0 0.12 0">
+          <a-plane width="0.72" height="0.14" color="#102027" material="opacity: 0.92; transparent: true;"></a-plane>
+          <a-text value="<- BACK TO MENU" align="center" position="0 0 0.01" width="1.8" color="#FFFFFF"></a-text>
+        </a-entity>
+
+        <a-entity id="vr-result-panel" visible="false" position="0 0.62 0">
+          <a-plane width="1.15" height="0.46" color="#102027" material="opacity: 0.95; transparent: true;"></a-plane>
+          <a-text id="vr-result-title" value="FAIL" align="center" position="0 0.11 0.01" width="2.6" color="#FF5252"></a-text>
+          <a-text id="vr-result-desc" value="" align="center" position="0 -0.02 0.01" width="1.9" color="#CFD8DC"></a-text>
+          <a-entity id="vr-btn-restart" class="clickable" position="0 -0.15 0.01">
+            <a-plane width="0.62" height="0.11" color="#1976D2"></a-plane>
+            <a-text value="RESTART" align="center" position="0 0 0.01" width="1.6" color="#FFFFFF"></a-text>
+          </a-entity>
+        </a-entity>
+      </a-entity>
 
       <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
 
