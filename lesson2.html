@@ -532,6 +532,11 @@
           const statusText = document.querySelector('#bsc-status-text');
           const readyLed = document.querySelector('#ready-led');
 
+          const leftHand = document.querySelector('#left-hand');
+          const rightHand = document.querySelector('#right-hand');
+          const leftLaser = document.querySelector('#left-laser');
+          const rightLaser = document.querySelector('#right-laser');
+
           const btnLed = document.querySelector('#btn-led');
           const btnUv = document.querySelector('#btn-uv');
           const btnFan = document.querySelector('#btn-fan');
@@ -557,6 +562,9 @@
           const sprayRestPos = '1.06 0.933 0.97';
           const sprayWorkPos = '0.42 0.885 0.08';
 
+          const nitrileColor = new THREE.Color('#1E88E5');
+          const nitrileHighlight = new THREE.Color('#29B6F6');
+
           let ledOn = true;
           let uvOn = false;
           let fanOn = true;
@@ -574,6 +582,46 @@
           let blowerFilter = null;
           let blowerHumOsc = null;
           let blowerHumGain = null;
+
+          function tintObjectToNitrile(el) {
+            if (!el || !el.object3D) return;
+            el.setAttribute('material', 'color', '#1E88E5');
+            el.object3D.traverse((node) => {
+              if (!node.isMesh || !node.material) return;
+              const mats = Array.isArray(node.material) ? node.material : [node.material];
+              mats.forEach((mat) => {
+                if (!mat || !mat.color) return;
+                if (!mat.userData.origColor) {
+                  mat.userData.origColor = mat.color.clone();
+                }
+                mat.color.copy(nitrileColor);
+                if ('roughness' in mat) mat.roughness = 0.42;
+                if ('metalness' in mat) mat.metalness = 0.05;
+                mat.needsUpdate = true;
+              });
+            });
+          }
+
+          function applyGloveColorToHands() {
+            if (!gloved) return;
+            [leftHand, rightHand].forEach((handEl) => {
+              if (!handEl) return;
+              handEl.setAttribute('hand-tracking-controls', 'modelColor', '#1E88E5');
+              tintObjectToNitrile(handEl);
+            });
+            [leftLaser, rightLaser].forEach((laserEl) => {
+              if (!laserEl) return;
+              laserEl.setAttribute('line', 'color', '#29B6F6');
+              laserEl.setAttribute('raycaster', 'showLine', true);
+            });
+          }
+
+          [leftHand, rightHand].forEach((handEl) => {
+            if (!handEl) return;
+            handEl.addEventListener('model-loaded', applyGloveColorToHands);
+            handEl.addEventListener('child-attached', applyGloveColorToHands);
+            handEl.addEventListener('hand-tracking-extras-ready', applyGloveColorToHands);
+          });
 
           function ensureBlowerAudio() {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -726,6 +774,7 @@
           function putOnGloves() {
             ensureBlowerAudio();
             gloved = true;
+            applyGloveColorToHands();
             if (glovesItem) {
               glovesItem.removeAttribute('animation__don');
               glovesItem.setAttribute('animation__don', `property: position; from: ${glovesRestPos}; to: 1.00 1.03 0.65; dur: 350; dir: alternate; loop: 1; easing: easeInOutQuad`);
@@ -942,6 +991,7 @@
               if (vrLessonUi) vrLessonUi.setAttribute('visible', true);
               if (vrDonePanel && cleaned) vrDonePanel.setAttribute('visible', true);
               if (fanOn) setBlowerSound(true, true);
+              applyGloveColorToHands();
             });
             sceneEl.addEventListener('exit-vr', () => {
               inVR = false;
