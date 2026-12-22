@@ -380,13 +380,12 @@
             syncGuidance();
           }
 
-          // Web Audio API: เสียง Blower ของตู้ BSC + บัสเสียงออดเตือนแยกต่างหาก
+          // Web Audio API: เสียง Blower ของตู้ BSC
           let audioCtx = null;
           let blowerGain = null;
           let blowerFilter = null;
           let blowerHumOsc = null;
           let blowerHumGain = null;
-          let errorBus = null;
 
           function ensureBlowerAudio() {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -482,55 +481,6 @@
             }
           }
 
-          function playErrorBeep() {
-            const ctx = ensureBlowerAudio();
-            if (!ctx) return;
-
-            if (ctx.state === 'suspended') {
-              ctx.resume().catch(function () {});
-            }
-
-            if (!errorBus) {
-              errorBus = ctx.createGain();
-              errorBus.gain.value = 1.0;
-              errorBus.connect(ctx.destination);
-            }
-
-            const now = ctx.currentTime;
-
-            [0, 0.16].forEach(function (offset) {
-              const t0 = now + offset;
-              const t1 = t0 + 0.12;
-
-              const osc1 = ctx.createOscillator();
-              const osc2 = ctx.createOscillator();
-              const gain = ctx.createGain();
-
-              osc1.type = 'sawtooth';
-              osc2.type = 'square';
-
-              osc1.frequency.setValueAtTime(520, t0);
-              osc1.frequency.linearRampToValueAtTime(260, t1);
-
-              osc2.frequency.setValueAtTime(260, t0);
-              osc2.frequency.linearRampToValueAtTime(190, t1);
-
-              gain.gain.setValueAtTime(0.001, t0);
-              gain.gain.linearRampToValueAtTime(0.35, t0 + 0.01);
-              gain.gain.setValueAtTime(0.35, t1 - 0.02);
-              gain.gain.linearRampToValueAtTime(0.001, t1);
-
-              osc1.connect(gain);
-              osc2.connect(gain);
-              gain.connect(errorBus);
-
-              osc1.start(t0);
-              osc2.start(t0);
-              osc1.stop(t1 + 0.01);
-              osc2.stop(t1 + 0.01);
-            });
-          }
-
           function clearSprayTimers() {
             sprayTimers.forEach(function (id) {
               clearTimeout(id);
@@ -581,13 +531,11 @@
           function triggerSpray() {
             ensureBlowerAudio();
             if (!fanOn || !sashOpen) {
-              playErrorBeep();
               syncGuidance('OPEN FAN & SASH', '#FFEB3B');
               if (hudHintText) hudHintText.textContent = 'คำใบ้: เปิดพัดลม (FAN) และยกบานกระจก (SASH) ก่อนฉีดแอลกอฮอล์';
               return;
             }
             if (!gloved) {
-              playErrorBeep();
               syncGuidance('GLOVES FIRST', '#FFEB3B');
               if (hudHintText) hudHintText.textContent = 'คำใบ้: แนะนำให้สวมถุงมือ (ขั้นตอนที่ 1) ก่อนฉีดสเปรย์';
               return;
@@ -618,19 +566,16 @@
           function triggerWipe() {
             ensureBlowerAudio();
             if (!fanOn || !sashOpen) {
-              playErrorBeep();
               syncGuidance('OPEN FAN & SASH', '#FFEB3B');
               if (hudHintText) hudHintText.textContent = 'คำใบ้: เปิดพัดลม (FAN) และยกบานกระจก (SASH) ก่อนเช็ดพื้นโต๊ะ';
               return;
             }
             if (!gloved) {
-              playErrorBeep();
               syncGuidance('GLOVES FIRST', '#FFEB3B');
               if (hudHintText) hudHintText.textContent = 'คำใบ้: สวมถุงมือก่อนเช็ดพื้นโต๊ะ';
               return;
             }
             if (!sprayed) {
-              playErrorBeep();
               syncGuidance('SPRAY FIRST', '#FFEB3B');
               if (hudHintText) hudHintText.textContent = 'คำใบ้: ฉีดสเปรย์แอลกอฮอล์ลงบนพื้นโต๊ะก่อนใช้ผ้าเช็ด';
               return;
@@ -673,7 +618,6 @@
             btnUv.addEventListener('click', function () {
               ensureBlowerAudio();
               if (sashOpen && !uvOn) {
-                playErrorBeep();
                 if (hudHintText) hudHintText.textContent = 'คำใบ้: ปิดบานกระจก (SASH) ก่อนเปิดไฟ UV';
                 return;
               }
@@ -690,7 +634,6 @@
           if (btnFan) {
             btnFan.addEventListener('click', function () {
               if (fanOn && sashOpen) {
-                playErrorBeep();
                 if (hudHintText) hudHintText.textContent = 'คำใบ้: ปิดบานกระจก (SASH) ก่อนปิดพัดลม';
                 return;
               }
@@ -706,7 +649,6 @@
             btnSash.addEventListener('click', function () {
               ensureBlowerAudio();
               if (!sashOpen && !fanOn) {
-                playErrorBeep();
                 if (hudHintText) hudHintText.textContent = 'คำใบ้: เปิดพัดลม (FAN) ก่อนยกบานกระจก';
                 return;
               }
