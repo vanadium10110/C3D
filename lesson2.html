@@ -441,6 +441,8 @@
 
           const glovesRestPos = '1.00 0.945 0.65';
           const wipeRestPos = '1.28 0.945 0.83';
+          const sprayRestPos = '1.06 0.933 0.97';
+          const sprayWorkPos = '0.42 0.885 0.08';
 
           let ledOn = true;
           let uvOn = false;
@@ -449,6 +451,7 @@
           let gloved = false;
           let sprayed = false;
           let cleaned = false;
+          let isSpraying = false;
           let sprayTimers = [];
           let inVR = false;
 
@@ -593,15 +596,16 @@
             sprayTimers = [];
           }
 
-          function playSingleSprayBurst() {
+          function playSingleSprayBurst(spotX, spotZ) {
             if (sprayBottle) {
               sprayBottle.removeAttribute('animation__tilt');
-              sprayBottle.setAttribute('animation__tilt', 'property: rotation; from: 0 0 0; to: 0 0 16; dur: 200; dir: alternate; loop: 1; easing: easeInOutQuad');
+              sprayBottle.setAttribute('animation__tilt', 'property: rotation; from: 0 0 -18; to: -14 0 -26; dur: 190; dir: alternate; loop: 1; easing: easeInOutQuad');
             }
             if (sprayMist) {
+              sprayMist.setAttribute('position', `${spotX.toFixed(2)} 1.03 ${spotZ.toFixed(2)}`);
               sprayMist.setAttribute('visible', true);
               sprayMist.removeAttribute('animation__mist');
-              sprayMist.setAttribute('animation__mist', 'property: scale; from: 0.25 0.25 0.25; to: 1.55 1.15 1.55; dur: 420; easing: easeOutQuad');
+              sprayMist.setAttribute('animation__mist', 'property: scale; from: 0.25 0.25 0.25; to: 1.75 1.15 1.75; dur: 420; easing: easeOutQuad');
               sprayTimers.push(setTimeout(() => sprayMist.setAttribute('visible', false), 430));
             }
           }
@@ -629,15 +633,66 @@
               syncGuidance('GLOVES FIRST', '#FFEB3B');
               return;
             }
+            if (isSpraying) return;
+
+            isSpraying = true;
             sprayed = true;
             clearSprayTimers();
-            for (let i = 0; i < 3; i++) {
-              sprayTimers.push(setTimeout(playSingleSprayBurst, i * 500));
+
+            const spots = [
+              { x: 0.55, z: 0.08 },
+              { x: 0.0, z: 0.02 },
+              { x: -0.55, z: -0.04 }
+            ];
+
+            if (sprayBottle) {
+              const currentPos = sprayBottle.getAttribute('position') || sprayRestPos;
+              sprayBottle.removeAttribute('animation__move');
+              sprayBottle.removeAttribute('animation__return');
+              sprayBottle.removeAttribute('animation__tilt');
+              sprayBottle.setAttribute(
+                'animation__move',
+                `property: position; from: ${currentPos.x || 1.06} ${currentPos.y || 0.933} ${currentPos.z || 0.97}; to: ${sprayWorkPos}; dur: 750; easing: easeInOutCubic`
+              );
             }
-            sprayTimers.push(setTimeout(() => {
-              if (sprayBottle) sprayBottle.setAttribute('rotation', '0 0 0');
-              if (sprayMist) sprayMist.setAttribute('visible', false);
-            }, 1500));
+
+            spots.forEach((spot, idx) => {
+              const startAt = 820 + idx * 520;
+              sprayTimers.push(
+                setTimeout(() => {
+                  if (sprayBottle) {
+                    sprayBottle.setAttribute('position', `${(spot.x + 0.16).toFixed(2)} 0.94 ${(spot.z + 0.06).toFixed(2)}`);
+                  }
+                  playSingleSprayBurst(spot.x, spot.z);
+                }, startAt)
+              );
+            });
+
+            sprayTimers.push(
+              setTimeout(() => {
+                if (sprayMist) sprayMist.setAttribute('visible', false);
+                if (sprayBottle) {
+                  sprayBottle.removeAttribute('animation__tilt');
+                  sprayBottle.setAttribute('rotation', '0 0 0');
+                  sprayBottle.removeAttribute('animation__return');
+                  sprayBottle.setAttribute(
+                    'animation__return',
+                    `property: position; from: ${spots[spots.length - 1].x + 0.16} 0.94 ${spots[spots.length - 1].z + 0.06}; to: ${sprayRestPos}; dur: 750; easing: easeInOutCubic`
+                  );
+                }
+              }, 2480)
+            );
+
+            sprayTimers.push(
+              setTimeout(() => {
+                if (sprayBottle) {
+                  sprayBottle.setAttribute('position', sprayRestPos);
+                  sprayBottle.setAttribute('rotation', '0 0 0');
+                }
+                isSpraying = false;
+              }, 3260)
+            );
+
             syncGuidance();
           }
 
@@ -912,7 +967,7 @@
           <a-cone position="0.70 1.45 0" rotation="180 0 0" radius-bottom="0.04" height="0.12" color="#0288D1" animation="property: position; from: 0.70 1.68 0; to: 0.70 0.98 0; dur: 1500; loop: true; delay: 600"></a-cone>
         </a-entity>
 
-        <a-entity id="spray-mist" visible="false" position="0.35 1.06 0.34">
+        <a-entity id="spray-mist" visible="false" position="0.35 1.03 0.08">
           <a-sphere position="0 0 0" radius="0.045" color="#B3E5FC" material="opacity: 0.55; transparent: true;"></a-sphere>
         </a-entity>
 
