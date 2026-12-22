@@ -270,10 +270,10 @@
       AFRAME.registerComponent('finger-poke-collider', {
         schema: {
           hitRadius: { type: 'number', default: 0.025 },
-          frontTolerance: { type: 'number', default: 0.045 },
-          backTolerance: { type: 'number', default: -0.045 },
+          frontTolerance: { type: 'number', default: 0.055 },
+          backTolerance: { type: 'number', default: -0.055 },
           dwellMs: { type: 'number', default: 0 },
-          cooldown: { type: 'number', default: 550 }
+          cooldown: { type: 'number', default: 650 }
         },
         init: function () {
           this.lastTouchTime = 0;
@@ -288,9 +288,12 @@
           this.btnScale = new THREE.Vector3();
         },
         tick: function (time) {
-          if (!this.el.getAttribute('visible')) return;
-          const parent = this.el.parentElement;
-          if (parent && parent.getAttribute('visible') === false) return;
+          if (this.el.getAttribute('visible') === false) return;
+          let anc = this.el.parentElement;
+          while (anc && anc !== this.el.sceneEl) {
+            if (anc.getAttribute && anc.getAttribute('visible') === false) return;
+            anc = anc.parentElement;
+          }
 
           const trackerComp = this.el.sceneEl && this.el.sceneEl.components && this.el.sceneEl.components['hand-tip-tracker'];
           if (!trackerComp) return;
@@ -376,10 +379,11 @@
           const lessonHud = document.querySelector('#lesson-hud');
           const lessonActions = document.querySelector('#lesson-actions');
 
-          // 3D UI สำหรับโหมด VR
+          // แผงปุ่ม VR แบบอยู่นิ่งใน world space (ไม่อยู่ใต้ camera)
           const vrLessonUi = document.querySelector('#vr-lesson-ui');
           const vrBtnHome = document.querySelector('#vr-btn-home');
           const vrBtnRestart = document.querySelector('#vr-btn-restart');
+          let vrUiPlaced = false;
 
           let fanOn = false;
           let sashOpen = false;
@@ -825,11 +829,29 @@
           });
 
           const sceneEl = this.el.sceneEl;
+          const cameraEl = sceneEl ? sceneEl.querySelector('a-camera') : null;
+
+          function placeVrUiFixedOnce() {
+            if (vrUiPlaced || !vrLessonUi) return;
+            // วางไว้หน้าตู้ BSC ในระดับเอื้อมมือ (world space) แบบนิ่งถาวร
+            vrLessonUi.setAttribute('position', '0 0.88 -0.46');
+            vrLessonUi.setAttribute('rotation', '-18 0 0');
+            if (cameraEl && cameraEl.object3D) {
+              const camPos = new THREE.Vector3();
+              cameraEl.object3D.getWorldPosition(camPos);
+              if (camPos.z > 0.25) {
+                vrLessonUi.setAttribute('position', '0 0.88 -0.35');
+              }
+            }
+            vrUiPlaced = true;
+          }
+
           if (sceneEl) {
             sceneEl.addEventListener('enter-vr', function () {
               if (lessonHud) lessonHud.classList.add('xr-hidden');
               if (lessonActions) lessonActions.classList.add('xr-hidden');
               if (homeNavBar) homeNavBar.classList.add('xr-hidden');
+              placeVrUiFixedOnce();
               if (vrLessonUi) vrLessonUi.setAttribute('visible', true);
               if (fanOn) setBlowerSound(true, true);
             });
@@ -875,34 +897,7 @@
       <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
 
       <a-entity id="rig" xr-input-switcher xr-camera-height-scale="factor: 0.5; desktopY: -0.5" position="0 -0.5 0">
-        <a-camera position="0 0 0">
-          <!-- 3D UI ติดหน้ากล้องเฉพาะโหมด VR -->
-          <a-entity id="vr-lesson-ui" visible="false" position="0 -0.22 -1.05" scale="0.42 0.42 0.42">
-            <a-entity id="vr-btn-home" position="-0.30 0.08 0">
-              <a-plane
-                class="clickable"
-                finger-poke-collider
-                width="0.48"
-                height="0.095"
-                color="#102027"
-                material="opacity: 0.92; transparent: true; side: double;"
-              ></a-plane>
-              <a-text value="<- BACK TO MENU" align="center" position="0 0 0.015" width="0.82" color="#FFFFFF" raycastable="false"></a-text>
-            </a-entity>
-
-            <a-entity id="vr-btn-restart" position="0.24 0.08 0">
-              <a-plane
-                class="clickable"
-                finger-poke-collider
-                width="0.38"
-                height="0.095"
-                color="#1976D2"
-                material="opacity: 0.95; transparent: true; side: double;"
-              ></a-plane>
-              <a-text value="RESTART" align="center" position="0 0 0.015" width="0.82" color="#FFFFFF" raycastable="false"></a-text>
-            </a-entity>
-          </a-entity>
-        </a-camera>
+        <a-camera position="0 0 0"></a-camera>
 
         <a-entity
           id="left-laser"
@@ -917,6 +912,33 @@
 
         <a-entity id="left-hand" hand-tracking-controls="hand: left; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
         <a-entity id="right-hand" hand-tracking-controls="hand: right; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
+      </a-entity>
+
+      <!-- แผงปุ่ม VR อยู่นิ่งถาวรใน world space ด้านหน้าตู้ (จิ้มด้วยมือได้) -->
+      <a-entity id="vr-lesson-ui" visible="false" position="0 0.88 -0.46" rotation="-18 0 0">
+        <a-entity id="vr-btn-home" position="-0.155 0 0">
+          <a-plane
+            class="clickable"
+            finger-poke-collider="hitRadius: 0.04; frontTolerance: 0.07; backTolerance: -0.07; cooldown: 800"
+            width="0.24"
+            height="0.065"
+            color="#102027"
+            material="opacity: 0.95; transparent: true; side: double;"
+          ></a-plane>
+          <a-text value="<- BACK TO MENU" align="center" position="0 0 0.012" width="0.52" color="#FFFFFF" raycastable="false"></a-text>
+        </a-entity>
+
+        <a-entity id="vr-btn-restart" position="0.145 0 0">
+          <a-plane
+            class="clickable"
+            finger-poke-collider="hitRadius: 0.04; frontTolerance: 0.07; backTolerance: -0.07; cooldown: 800"
+            width="0.20"
+            height="0.065"
+            color="#1976D2"
+            material="opacity: 0.95; transparent: true; side: double;"
+          ></a-plane>
+          <a-text value="RESTART" align="center" position="0 0 0.012" width="0.52" color="#FFFFFF" raycastable="false"></a-text>
+        </a-entity>
       </a-entity>
 
       <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
