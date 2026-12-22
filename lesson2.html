@@ -80,6 +80,9 @@
 
       .start-btn,
       .done-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         width: 100%;
         padding: 14px 20px;
         border: 0;
@@ -88,6 +91,7 @@
         color: #ffffff;
         font-size: 16px;
         font-weight: 700;
+        text-decoration: none;
         cursor: pointer;
         box-shadow: 0 8px 20px rgba(25, 118, 210, 0.4);
         transition: transform 0.15s ease, filter 0.15s ease;
@@ -125,28 +129,6 @@
         font-size: 13px;
         line-height: 1.5;
         color: #e0f7fa;
-      }
-
-      .top-actions {
-        position: fixed;
-        top: calc(14px + env(safe-area-inset-top, 0px));
-        right: calc(14px + env(safe-area-inset-right, 0px));
-        z-index: 9998;
-        display: flex;
-        gap: 8px;
-      }
-
-      .top-btn {
-        padding: 10px 14px;
-        border: 1px solid rgba(255, 255, 255, 0.22);
-        border-radius: 12px;
-        background: rgba(16, 32, 39, 0.9);
-        color: #ffffff;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
-        font-size: 13px;
-        font-weight: 600;
-        cursor: pointer;
-        backdrop-filter: blur(6px);
       }
 
       .home-nav-bar {
@@ -448,18 +430,13 @@
           const guideHud = document.querySelector('#guide-hud');
           const hudStepBadge = document.querySelector('#hud-step-badge');
           const hudHintText = document.querySelector('#hud-hint-text');
-          const topActions = document.querySelector('#top-actions');
-          const btnTopRestart = document.querySelector('#btn-top-restart');
 
           const doneOverlay = document.querySelector('#done-overlay');
-          const btnRestart = document.querySelector('#btn-restart');
 
           const vrLessonUi = document.querySelector('#vr-lesson-ui');
           const vrDonePanel = document.querySelector('#vr-done-panel');
           const vrHintText = document.querySelector('#vr-hint-text');
           const vrBtnHome = document.querySelector('#vr-btn-home');
-          const vrBtnRestart = document.querySelector('#vr-btn-restart');
-          const vrBtnDoneRestart = document.querySelector('#vr-btn-done-restart');
           let vrUiPlaced = false;
 
           const glovesRestPos = '1.16 0.945 0.81';
@@ -474,6 +451,107 @@
           let cleaned = false;
           let sprayTimers = [];
           let inVR = false;
+
+          // Web Audio API: เสียง Blower ของตู้ BSC
+          let audioCtx = null;
+          let blowerGain = null;
+          let blowerFilter = null;
+          let blowerHumOsc = null;
+          let blowerHumGain = null;
+
+          function ensureBlowerAudio() {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return null;
+
+            if (!audioCtx) {
+              audioCtx = new AudioContextClass();
+
+              const bufferSize = audioCtx.sampleRate * 3;
+              const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+              const data = noiseBuffer.getChannelData(0);
+              let lastOut = 0;
+              for (let i = 0; i < bufferSize; i++) {
+                const white = Math.random() * 2 - 1;
+                data[i] = (lastOut + 0.04 * white) / 1.04;
+                lastOut = data[i];
+                data[i] *= 2.8;
+              }
+
+              const noiseSource = audioCtx.createBufferSource();
+              noiseSource.buffer = noiseBuffer;
+              noiseSource.loop = true;
+
+              blowerFilter = audioCtx.createBiquadFilter();
+              blowerFilter.type = 'bandpass';
+              blowerFilter.frequency.value = 180;
+              blowerFilter.Q.value = 0.7;
+
+              const airShelf = audioCtx.createBiquadFilter();
+              airShelf.type = 'lowpass';
+              airShelf.frequency.value = 950;
+
+              blowerGain = audioCtx.createGain();
+              blowerGain.gain.value = 0.0001;
+
+              noiseSource.connect(blowerFilter);
+              blowerFilter.connect(airShelf);
+              airShelf.connect(blowerGain);
+              blowerGain.connect(audioCtx.destination);
+              noiseSource.start();
+
+              blowerHumOsc = audioCtx.createOscillator();
+              blowerHumOsc.type = 'triangle';
+              blowerHumOsc.frequency.value = 55;
+
+              blowerHumGain = audioCtx.createGain();
+              blowerHumGain.gain.value = 0.0001;
+
+              blowerHumOsc.connect(blowerHumGain);
+              blowerHumGain.connect(audioCtx.destination);
+              blowerHumOsc.start();
+            }
+
+            if (audioCtx.state === 'suspended') {
+              audioCtx.resume().catch(function () {});
+            }
+            return audioCtx;
+          }
+
+          function setBlowerSound(on, immediate) {
+            const ctx = ensureBlowerAudio();
+            if (!ctx || !blowerGain || !blowerFilter || !blowerHumOsc || !blowerHumGain) return;
+
+            const now = ctx.currentTime;
+            blowerGain.gain.cancelScheduledValues(now);
+            blowerFilter.frequency.cancelScheduledValues(now);
+            blowerHumGain.gain.cancelScheduledValues(now);
+            blowerHumOsc.frequency.cancelScheduledValues(now);
+
+            if (on) {
+              if (immediate) {
+                blowerGain.gain.setValueAtTime(0.14, now);
+                blowerFilter.frequency.setValueAtTime(340, now);
+                blowerHumGain.gain.setValueAtTime(0.022, now);
+                blowerHumOsc.frequency.setValueAtTime(108, now);
+              } else {
+                blowerGain.gain.setValueAtTime(Math.max(0.0001, blowerGain.gain.value), now);
+                blowerGain.gain.exponentialRampToValueAtTime(0.14, now + 1.2);
+                blowerFilter.frequency.setValueAtTime(Math.max(90, blowerFilter.frequency.value), now);
+                blowerFilter.frequency.exponentialRampToValueAtTime(340, now + 1.3);
+                blowerHumGain.gain.setValueAtTime(Math.max(0.0001, blowerHumGain.gain.value), now);
+                blowerHumGain.gain.exponentialRampToValueAtTime(0.022, now + 1.2);
+                blowerHumOsc.frequency.setValueAtTime(Math.max(30, blowerHumOsc.frequency.value), now);
+                blowerHumOsc.frequency.exponentialRampToValueAtTime(108, now + 1.3);
+              }
+            } else {
+              blowerGain.gain.setValueAtTime(Math.max(0.0001, blowerGain.gain.value), now);
+              blowerGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+              blowerFilter.frequency.exponentialRampToValueAtTime(110, now + 0.8);
+              blowerHumGain.gain.setValueAtTime(Math.max(0.0001, blowerHumGain.gain.value), now);
+              blowerHumGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
+              blowerHumOsc.frequency.exponentialRampToValueAtTime(42, now + 0.8);
+            }
+          }
 
           function getStepInfo() {
             if (!fanOn || !sashOpen) {
@@ -515,54 +593,6 @@
             sprayTimers = [];
           }
 
-          function resetPractice() {
-            clearSprayTimers();
-            gloved = false;
-            sprayed = false;
-            cleaned = false;
-            ledOn = true;
-            uvOn = false;
-            fanOn = true;
-            sashOpen = true;
-
-            if (workSurface) workSurface.setAttribute('color', '#546E7A');
-            if (glovesItem) {
-              glovesItem.removeAttribute('animation__don');
-              glovesItem.setAttribute('position', glovesRestPos);
-            }
-            if (wipeCloth) {
-              wipeCloth.removeAttribute('animation__wipe');
-              wipeCloth.setAttribute('position', wipeRestPos);
-            }
-            if (sprayBottle) {
-              sprayBottle.removeAttribute('animation__tilt');
-              sprayBottle.setAttribute('rotation', '0 0 0');
-            }
-            if (sprayMist) sprayMist.setAttribute('visible', false);
-
-            if (ledLight) ledLight.setAttribute('light', 'intensity', 0.35);
-            if (btnLed) btnLed.setAttribute('color', '#4CAF50');
-            if (uvLight) {
-              uvLight.setAttribute('visible', false);
-              uvLight.setAttribute('light', 'intensity', 0);
-            }
-            if (btnUv) btnUv.setAttribute('color', '#ECEFF1');
-            if (airflowGroup) airflowGroup.setAttribute('visible', true);
-            if (btnFan) btnFan.setAttribute('color', '#03A9F4');
-
-            if (sashGlass) {
-              sashGlass.setAttribute('position', '0 1.48 0.37');
-              sashGlass.setAttribute('height', '0.64');
-            }
-            if (sashHandleL) sashHandleL.setAttribute('position', '-0.35 1.18 0.40');
-            if (sashHandleR) sashHandleR.setAttribute('position', '0.35 1.18 0.40');
-            if (btnSash) btnSash.setAttribute('color', '#FF9800');
-
-            if (doneOverlay) doneOverlay.classList.add('is-hidden');
-            if (vrDonePanel) vrDonePanel.setAttribute('visible', false);
-            syncGuidance();
-          }
-
           function playSingleSprayBurst() {
             if (sprayBottle) {
               sprayBottle.removeAttribute('animation__tilt');
@@ -577,6 +607,7 @@
           }
 
           function putOnGloves() {
+            ensureBlowerAudio();
             gloved = true;
             if (glovesItem) {
               glovesItem.removeAttribute('animation__don');
@@ -589,6 +620,7 @@
           }
 
           function triggerSpray() {
+            ensureBlowerAudio();
             if (!fanOn || !sashOpen) {
               syncGuidance('OPEN FAN & SASH', '#FFEB3B');
               return;
@@ -610,6 +642,7 @@
           }
 
           function triggerWipe() {
+            ensureBlowerAudio();
             if (!fanOn || !sashOpen || !gloved || !sprayed) {
               syncGuidance('CHECK ORDER', '#FFEB3B');
               return;
@@ -632,6 +665,7 @@
 
           if (btnLed) {
             btnLed.addEventListener('click', () => {
+              ensureBlowerAudio();
               ledOn = !ledOn;
               if (ledLight) ledLight.setAttribute('light', 'intensity', ledOn ? 0.35 : 0);
               btnLed.setAttribute('color', ledOn ? '#4CAF50' : '#ECEFF1');
@@ -641,6 +675,7 @@
 
           if (btnUv) {
             btnUv.addEventListener('click', () => {
+              ensureBlowerAudio();
               if (sashOpen && !uvOn) return;
               uvOn = !uvOn;
               if (uvLight) {
@@ -654,16 +689,19 @@
 
           if (btnFan) {
             btnFan.addEventListener('click', () => {
+              ensureBlowerAudio();
               if (fanOn && sashOpen) return;
               fanOn = !fanOn;
               if (airflowGroup) airflowGroup.setAttribute('visible', fanOn);
               btnFan.setAttribute('color', fanOn ? '#03A9F4' : '#ECEFF1');
+              setBlowerSound(fanOn, false);
               syncGuidance();
             });
           }
 
           if (btnSash) {
             btnSash.addEventListener('click', () => {
+              ensureBlowerAudio();
               if (!sashOpen && !fanOn) return;
               sashOpen = !sashOpen;
               if (sashOpen) {
@@ -689,15 +727,13 @@
 
           if (btnStartPractice) {
             btnStartPractice.addEventListener('click', () => {
+              setBlowerSound(fanOn, false);
               if (startOverlay) {
                 startOverlay.classList.add('is-hidden');
                 setTimeout(() => (startOverlay.style.display = 'none'), 260);
               }
             });
           }
-
-          if (btnRestart) btnRestart.addEventListener('click', resetPractice);
-          if (btnTopRestart) btnTopRestart.addEventListener('click', resetPractice);
 
           function bindSingleVrButton(el, handler) {
             if (!el) return;
@@ -713,8 +749,6 @@
             });
           }
 
-          bindSingleVrButton(vrBtnRestart, resetPractice);
-          bindSingleVrButton(vrBtnDoneRestart, resetPractice);
           bindSingleVrButton(vrBtnHome, function () {
             window.location.href = 'index.html';
           });
@@ -734,18 +768,17 @@
               inVR = true;
               if (homeNavBar) homeNavBar.classList.add('xr-hidden');
               if (guideHud) guideHud.classList.add('xr-hidden');
-              if (topActions) topActions.classList.add('xr-hidden');
               if (doneOverlay) doneOverlay.classList.add('is-hidden');
               if (startOverlay) startOverlay.style.display = 'none';
               placeVrUiFixedOnce();
               if (vrLessonUi) vrLessonUi.setAttribute('visible', true);
               if (vrDonePanel && cleaned) vrDonePanel.setAttribute('visible', true);
+              if (fanOn) setBlowerSound(true, true);
             });
             sceneEl.addEventListener('exit-vr', () => {
               inVR = false;
               if (homeNavBar) homeNavBar.classList.remove('xr-hidden');
               if (guideHud) guideHud.classList.remove('xr-hidden');
-              if (topActions) topActions.classList.remove('xr-hidden');
               if (vrLessonUi) vrLessonUi.setAttribute('visible', false);
               if (doneOverlay && cleaned) doneOverlay.classList.remove('is-hidden');
             });
@@ -771,7 +804,7 @@
         <div class="done-badge">COMPLETE</div>
         <h2>ทำความสะอาดเสร็จสมบูรณ์</h2>
         <p>ฝึกครบทั้ง 3 ขั้นตอนแล้ว</p>
-        <button id="btn-restart" type="button" class="done-btn">เริ่มฝึกใหม่</button>
+        <a href="index.html" class="done-btn">← กลับเมนูหลัก</a>
       </div>
     </div>
 
@@ -779,10 +812,6 @@
       <div id="hud-step-badge" class="hud-step">STEP 1 / 3</div>
       <p id="hud-hint-text" class="hud-hint">จิ้มกล่องถุงมือบนโต๊ะข้างเพื่อสวมถุงมือ</p>
     </aside>
-
-    <div id="top-actions" class="top-actions">
-      <button id="btn-top-restart" type="button" class="top-btn">เริ่มใหม่</button>
-    </div>
 
     <a-scene
       hand-tip-tracker="offsetY: 0; showMarker: false"
@@ -803,24 +832,15 @@
       </a-entity>
 
       <a-entity id="vr-lesson-ui" visible="false" position="-0.38 0.88 -0.34" rotation="-18 32 0">
-        <a-entity id="vr-btn-home" position="0 0.08 0">
-          <a-plane class="clickable" finger-poke-collider="hitRadius: 0.04; frontTolerance: 0.075; backTolerance: -0.075; cooldown: 700" width="0.26" height="0.068" color="#102027" material="opacity: 0.95; transparent: true; side: double;"></a-plane>
-          <a-text value="<- BACK TO MENU" align="center" position="0 0 0.012" width="0.54" color="#FFFFFF" raycastable="false"></a-text>
+        <a-entity id="vr-btn-home" position="0 0 0">
+          <a-plane class="clickable" finger-poke-collider="hitRadius: 0.04; frontTolerance: 0.075; backTolerance: -0.075; cooldown: 700" width="0.28" height="0.072" color="#102027" material="opacity: 0.95; transparent: true; side: double;"></a-plane>
+          <a-text value="<- BACK TO MENU" align="center" position="0 0 0.012" width="0.56" color="#FFFFFF" raycastable="false"></a-text>
         </a-entity>
 
-        <a-entity id="vr-btn-restart" position="0 -0.08 0">
-          <a-plane class="clickable" finger-poke-collider="hitRadius: 0.04; frontTolerance: 0.075; backTolerance: -0.075; cooldown: 700" width="0.26" height="0.068" color="#1976D2" material="opacity: 0.95; transparent: true; side: double;"></a-plane>
-          <a-text value="RESTART" align="center" position="0 0 0.012" width="0.54" color="#FFFFFF" raycastable="false"></a-text>
-        </a-entity>
-
-        <a-entity id="vr-done-panel" visible="false" position="0 0.28 0.04">
-          <a-plane width="0.50" height="0.19" color="#102027" material="opacity: 0.95; transparent: true; side: double;"></a-plane>
-          <a-text value="COMPLETE" align="center" position="0 0.055 0.012" width="0.9" color="#69F0AE" raycastable="false"></a-text>
-          <a-text id="vr-hint-text" value="DONE: CLEANED!" align="center" position="0 0.005 0.012" width="0.7" color="#CFD8DC" raycastable="false"></a-text>
-          <a-entity id="vr-btn-done-restart" position="0 -0.055 0.012">
-            <a-plane class="clickable" finger-poke-collider="hitRadius: 0.04; frontTolerance: 0.075; backTolerance: -0.075; cooldown: 700" width="0.24" height="0.055" color="#1976D2" material="side: double;"></a-plane>
-            <a-text value="RESTART" align="center" position="0 0 0.012" width="0.58" color="#FFFFFF" raycastable="false"></a-text>
-          </a-entity>
+        <a-entity id="vr-done-panel" visible="false" position="0 0.24 0.04">
+          <a-plane width="0.50" height="0.16" color="#102027" material="opacity: 0.95; transparent: true; side: double;"></a-plane>
+          <a-text value="COMPLETE" align="center" position="0 0.045 0.012" width="0.9" color="#69F0AE" raycastable="false"></a-text>
+          <a-text id="vr-hint-text" value="DONE: CLEANED!" align="center" position="0 -0.015 0.012" width="0.7" color="#CFD8DC" raycastable="false"></a-text>
         </a-entity>
       </a-entity>
 
