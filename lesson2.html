@@ -1,51 +1,4 @@
-function playErrorBeep() {
-  const ctx = ensureBlowerAudio();
-  if (!ctx) return;
-
-  const playNow = function () {
-    const now = ctx.currentTime;
-
-    // ลดเสียง Blower ลงชั่วคราวให้เสียงออดเด่นขึ้น
-    if (blowerGain && fanOn) {
-      blowerGain.gain.cancelScheduledValues(now);
-      blowerGain.gain.setValueAtTime(blowerGain.gain.value, now);
-      blowerGain.gain.linearRampToValueAtTime(0.04, now + 0.02);
-      blowerGain.gain.linearRampToValueAtTime(0.14, now + 0.36);
-    }
-
-    // เสียงออด 2 ตื๊ดสั้น ๆ (ทะลุเสียงลม)
-    [0, 0.14].forEach(function (offset) {
-      const start = now + offset;
-      const osc = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
-
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(620, start);
-      osc.frequency.exponentialRampToValueAtTime(420, start + 0.11);
-
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(2200, start);
-
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(0.28, start + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
-
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
-
-      osc.start(start);
-      osc.stop(start + 0.12);
-    });
-  };
-
-  if (ctx.state === 'suspended') {
-    ctx.resume().then(playNow).catch(function () {});
-  } else {
-    playNow();
-  }
-}<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="th">
   <head>
     <meta charset="utf-8" />
@@ -427,12 +380,13 @@ function playErrorBeep() {
             syncGuidance();
           }
 
-          // Web Audio API: เสียง Blower ของตู้ BSC
+          // Web Audio API: เสียง Blower ของตู้ BSC + บัสเสียงออดเตือนแยกต่างหาก
           let audioCtx = null;
           let blowerGain = null;
           let blowerFilter = null;
           let blowerHumOsc = null;
           let blowerHumGain = null;
+          let errorBus = null;
 
           function ensureBlowerAudio() {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -532,28 +486,49 @@ function playErrorBeep() {
             const ctx = ensureBlowerAudio();
             if (!ctx) return;
 
+            if (ctx.state === 'suspended') {
+              ctx.resume().catch(function () {});
+            }
+
+            if (!errorBus) {
+              errorBus = ctx.createGain();
+              errorBus.gain.value = 1.0;
+              errorBus.connect(ctx.destination);
+            }
+
             const now = ctx.currentTime;
-            const osc = ctx.createOscillator();
-            const filter = ctx.createBiquadFilter();
-            const gain = ctx.createGain();
 
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(220, now);
-            osc.frequency.exponentialRampToValueAtTime(160, now + 0.22);
+            [0, 0.16].forEach(function (offset) {
+              const t0 = now + offset;
+              const t1 = t0 + 0.12;
 
-            filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(900, now);
+              const osc1 = ctx.createOscillator();
+              const osc2 = ctx.createOscillator();
+              const gain = ctx.createGain();
 
-            gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.linearRampToValueAtTime(0.08, now + 0.015);
-            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+              osc1.type = 'sawtooth';
+              osc2.type = 'square';
 
-            osc.connect(filter);
-            filter.connect(gain);
-            gain.connect(ctx.destination);
+              osc1.frequency.setValueAtTime(520, t0);
+              osc1.frequency.linearRampToValueAtTime(260, t1);
 
-            osc.start(now);
-            osc.stop(now + 0.24);
+              osc2.frequency.setValueAtTime(260, t0);
+              osc2.frequency.linearRampToValueAtTime(190, t1);
+
+              gain.gain.setValueAtTime(0.001, t0);
+              gain.gain.linearRampToValueAtTime(0.35, t0 + 0.01);
+              gain.gain.setValueAtTime(0.35, t1 - 0.02);
+              gain.gain.linearRampToValueAtTime(0.001, t1);
+
+              osc1.connect(gain);
+              osc2.connect(gain);
+              gain.connect(errorBus);
+
+              osc1.start(t0);
+              osc2.start(t0);
+              osc1.stop(t1 + 0.01);
+              osc2.stop(t1 + 0.01);
+            });
           }
 
           function clearSprayTimers() {
