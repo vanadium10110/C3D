@@ -11,6 +11,8 @@
         --primary: #1976d2;
         --primary-dark: #115293;
         --accent: #009688;
+        --lesson3: #ef6c00;
+        --lesson3-dark: #e65100;
         --practice: #5c6bc0;
         --practice-dark: #3949ab;
         --text: #263238;
@@ -110,6 +112,11 @@
         color: var(--accent);
       }
 
+      .badge.lesson3 {
+        background: #fff3e0;
+        color: var(--lesson3);
+      }
+
       .badge.practice {
         background: #e8eaf6;
         color: var(--practice);
@@ -149,6 +156,14 @@
 
       .btn.secondary:hover {
         background: #00796b;
+      }
+
+      .btn.lesson3 {
+        background: var(--lesson3);
+      }
+
+      .btn.lesson3:hover {
+        background: var(--lesson3-dark);
       }
 
       .btn.practice {
@@ -209,6 +224,18 @@
             </p>
           </div>
           <a href="lesson2.html" class="btn secondary">เข้าสู่บทเรียนที่ 2</a>
+        </div>
+
+        <!-- บทเรียนที่ 3 -->
+        <div class="card">
+          <div>
+            <span class="badge lesson3">Lesson 3 • ใหม่</span>
+            <h2>การยกบานกระจกด้วยมือ (Interactive Sash)</h2>
+            <p>
+              ฝึกจับและลากบานกระจกขึ้นด้านบนไปยังจุดระดับที่กำหนด พร้อมแถบวัดระยะและไอคอนยืนยันความถูกต้อง
+            </p>
+          </div>
+          <a href="lesson3.html" class="btn lesson3">เข้าสู่บทเรียนที่ 3</a>
         </div>
 
         <!-- ภาคปฏิบัติที่ 1 -->
