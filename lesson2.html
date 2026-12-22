@@ -197,6 +197,249 @@
       }
     </style>
     <script>
+      AFRAME.registerComponent('xr-camera-height-scale', {
+        schema: {
+          factor: { type: 'number', default: 0.5 },
+          desktopY: { type: 'number', default: 0 }
+        },
+        init: function () {
+          const sceneEl = this.el.sceneEl;
+          this.el.object3D.position.y = this.data.desktopY;
+
+          sceneEl.addEventListener('enter-vr', () => {
+            this.el.object3D.position.y = 0;
+          });
+
+          sceneEl.addEventListener('exit-vr', () => {
+            this.el.object3D.position.y = this.data.desktopY;
+          });
+        }
+      });
+
+      AFRAME.registerComponent('xr-input-switcher', {
+        init: function () {
+          const sceneEl = this.el.sceneEl;
+          const leftLaser = this.el.querySelector('#left-laser');
+          const rightLaser = this.el.querySelector('#right-laser');
+          const leftHand = this.el.querySelector('#left-hand');
+          const rightHand = this.el.querySelector('#right-hand');
+
+          function setLaserEnabled(enabled) {
+            [leftLaser, rightLaser].forEach((el) => {
+              if (!el) return;
+              el.setAttribute('visible', enabled);
+              el.setAttribute('raycaster', 'enabled', enabled);
+            });
+          }
+
+          [leftHand, rightHand].forEach((handEl) => {
+            if (!handEl) return;
+            handEl.addEventListener('hand-tracking-extras-ready', () => setLaserEnabled(false));
+            handEl.addEventListener('model-loaded', () => setLaserEnabled(false));
+          });
+
+          [leftLaser, rightLaser].forEach((laserEl) => {
+            if (!laserEl) return;
+            laserEl.addEventListener('controllerconnected', () => setLaserEnabled(true));
+          });
+
+          sceneEl.addEventListener('enter-vr', () => {
+            const session = sceneEl.xrSession;
+            if (!session) return;
+            const updateMode = (sources) => {
+              const list = Array.from(sources || []);
+              const anyHand = list.some((s) => s.hand);
+              const anyGamepad = list.some((s) => s.gamepad);
+              if (anyGamepad && !anyHand) setLaserEnabled(true);
+              else if (anyHand) setLaserEnabled(false);
+            };
+            updateMode(session.inputSources);
+            session.addEventListener('inputsourceschange', (e) => updateMode(e.session.inputSources));
+          });
+        }
+      });
+
+      AFRAME.registerComponent('hand-tip-tracker', {
+        schema: {
+          offsetY: { type: 'number', default: 0 }
+        },
+        init: function () {
+          this.hands = [
+            { el: document.querySelector('#left-hand'), handedness: 'left' },
+            { el: document.querySelector('#right-hand'), handedness: 'right' }
+          ];
+          this.positions = [new THREE.Vector3(), new THREE.Vector3()];
+          this.active = [false, false];
+          this.markers = [];
+          this.tmpVec = new THREE.Vector3();
+
+          for (let i = 0; i < 2; i++) {
+            const marker = document.createElement('a-sphere');
+            marker.setAttribute('radius', '0.012');
+            marker.setAttribute('color', '#FF1744');
+            marker.setAttribute('visible', 'false');
+            this.el.appendChild(marker);
+            this.markers.push(marker);
+          }
+        },
+        tick: function () {
+          const sceneEl = this.el;
+          const isVR = sceneEl.is('vr-mode');
+          const frame = sceneEl.frame;
+          const renderer = sceneEl.renderer;
+          const xr = renderer && renderer.xr;
+          const session = sceneEl.xrSession;
+          const refSpace = xr && xr.getReferenceSpace ? xr.getReferenceSpace() : null;
+          const xrCam = xr && xr.getCamera ? xr.getCamera() : null;
+          const rig = sceneEl.querySelector('#rig');
+
+          for (let i = 0; i < this.hands.length; i++) {
+            const { el: handEl, handedness } = this.hands[i];
+            const marker = this.markers[i];
+            this.active[i] = false;
+
+            if (!handEl || !handEl.object3D || !handEl.object3D.visible) {
+              if (marker) marker.setAttribute('visible', false);
+              continue;
+            }
+
+            let found = false;
+
+            const comp = handEl.components && handEl.components['hand-tracking-controls'];
+            if (comp && comp.jointEls) {
+              const tipEl = comp.jointEls['index-finger-tip'] || comp.jointEls['index-finger-phalanx-distal'];
+              if (tipEl && tipEl.object3D) {
+                tipEl.object3D.updateMatrixWorld(true);
+                tipEl.object3D.getWorldPosition(this.positions[i]);
+                found = true;
+              }
+            }
+
+            if (!found && isVR && frame && refSpace && session) {
+              for (const src of session.inputSources) {
+                if (!src.hand || src.handedness !== handedness) continue;
+                const tipJoint = src.hand.get('index-finger-tip');
+                if (!tipJoint) continue;
+                const pose = frame.getJointPose(tipJoint, refSpace);
+                if (pose && pose.transform) {
+                  this.tmpVec.set(
+                    pose.transform.position.x,
+                    pose.transform.position.y,
+                    pose.transform.position.z
+                  );
+                  if (xrCam && xrCam.parent && xrCam.parent !== sceneEl.object3D) {
+                    this.tmpVec.applyMatrix4(xrCam.parent.matrixWorld);
+                  } else if (rig && rig.object3D && rig.object3D.position.y !== 0) {
+                    this.tmpVec.y += rig.object3D.position.y;
+                  }
+                  this.positions[i].copy(this.tmpVec);
+                  found = true;
+                  break;
+                }
+              }
+            }
+
+            if (found) {
+              this.positions[i].y += this.data.offsetY;
+              this.active[i] = true;
+              if (marker) {
+                marker.object3D.position.copy(this.positions[i]);
+                marker.object3D.updateMatrixWorld(true);
+                marker.setAttribute('visible', true);
+              }
+            } else if (marker) {
+              marker.setAttribute('visible', false);
+            }
+          }
+        }
+      });
+
+      AFRAME.registerComponent('finger-poke-collider', {
+        schema: {
+          hitRadius: { type: 'number', default: 0.035 },
+          frontTolerance: { type: 'number', default: 0.065 },
+          backTolerance: { type: 'number', default: -0.065 },
+          dwellMs: { type: 'number', default: 0 },
+          cooldown: { type: 'number', default: 650 }
+        },
+        init: function () {
+          this.lastTouchTime = 0;
+          this.enterTime = 0;
+          this.wasInside = false;
+          this.firedThisTouch = false;
+
+          this.btnCenter = new THREE.Vector3();
+          this.btnNormal = new THREE.Vector3();
+          this.delta = new THREE.Vector3();
+          this.btnQuat = new THREE.Quaternion();
+          this.btnScale = new THREE.Vector3();
+        },
+        tick: function (time) {
+          if (this.el.getAttribute('visible') === false) return;
+          let anc = this.el.parentElement;
+          while (anc && anc !== this.el.sceneEl) {
+            if (anc.getAttribute && anc.getAttribute('visible') === false) return;
+            anc = anc.parentElement;
+          }
+
+          const trackerComp = this.el.sceneEl && this.el.sceneEl.components && this.el.sceneEl.components['hand-tip-tracker'];
+          if (!trackerComp) return;
+
+          this.el.object3D.updateMatrixWorld(true);
+          this.el.object3D.getWorldPosition(this.btnCenter);
+          const geo = this.el.getAttribute('geometry') || {};
+          this.el.object3D.getWorldScale(this.btnScale);
+
+          const halfW = ((geo.width || geo.radius || 0.085) * 0.5) * this.btnScale.x;
+          const halfH = ((geo.height || geo.radius || 0.052) * 0.5) * this.btnScale.y;
+
+          this.el.object3D.getWorldQuaternion(this.btnQuat);
+          this.btnNormal.set(0, 0, 1).applyQuaternion(this.btnQuat).normalize();
+
+          let inside = false;
+          for (let i = 0; i < 2; i++) {
+            if (!trackerComp.active[i]) continue;
+
+            this.delta.subVectors(trackerComp.positions[i], this.btnCenter);
+            const signedDepth = this.delta.dot(this.btnNormal);
+
+            if (signedDepth > this.data.frontTolerance || signedDepth < this.data.backTolerance) continue;
+
+            const planarDistSq = Math.max(0, this.delta.lengthSq() - signedDepth * signedDepth);
+            const maxPlanar = Math.max(halfW, halfH) + this.data.hitRadius;
+
+            if (planarDistSq <= maxPlanar * maxPlanar) {
+              inside = true;
+              break;
+            }
+          }
+
+          if (inside) {
+            if (!this.wasInside) {
+              this.enterTime = time;
+              this.firedThisTouch = false;
+            }
+            if (
+              !this.firedThisTouch &&
+              time - this.enterTime >= this.data.dwellMs &&
+              time - this.lastTouchTime >= this.data.cooldown
+            ) {
+              this.firedThisTouch = true;
+              this.lastTouchTime = time;
+              this.el.emit('click');
+              this.el.setAttribute(
+                'animation__poke',
+                'property: scale; from: 1.15 1.15 1.15; to: 1 1 1; dur: 150; easing: easeOutQuad'
+              );
+            }
+          } else {
+            this.firedThisTouch = false;
+          }
+
+          this.wasInside = inside;
+        }
+      });
+
       AFRAME.registerComponent('bsc-cleaning-controller', {
         init: function () {
           const ledLight = document.querySelector('#bsc-led-light');
@@ -232,12 +475,13 @@
           const doneOverlay = document.querySelector('#done-overlay');
           const btnRestart = document.querySelector('#btn-restart');
 
-          // 3D UI สำหรับโหมด VR
+          // แผงปุ่ม VR แบบอยู่นิ่งใน world space (ไม่อยู่ใต้ camera)
           const vrUiRoot = document.querySelector('#vr-ui-root');
           const vrDonePanel = document.querySelector('#vr-done-panel');
           const vrHintText = document.querySelector('#vr-hint-text');
           const vrBtnRestart = document.querySelector('#vr-btn-restart');
           const vrBtnHome = document.querySelector('#vr-btn-home');
+          let vrUiPlaced = false;
 
           const glovesRestPos = '1.65 0.945 0.44';
           const wipeRestPos = '1.86 0.945 0.14';
@@ -264,21 +508,21 @@
               return {
                 badge: 'STEP 1 / 3',
                 short: '1. WEAR GLOVES',
-                hint: 'ขั้นตอนที่ 1: คลิกหรือเล็งที่ "กล่องถุงมือ" บนโต๊ะข้างเพื่อสวมถุงมือ'
+                hint: 'ขั้นตอนที่ 1: จิ้มหรือเล็งที่ "กล่องถุงมือ" บนโต๊ะข้างเพื่อสวมถุงมือ'
               };
             }
             if (!sprayed) {
               return {
                 badge: 'STEP 2 / 3',
                 short: '2. SPRAY 70% EtOH',
-                hint: 'ขั้นตอนที่ 2: คลิกหรือเล็งที่ "ขวดสเปรย์" เพื่อฉีดแอลกอฮอล์ 70%'
+                hint: 'ขั้นตอนที่ 2: จิ้มหรือเล็งที่ "ขวดสเปรย์" เพื่อฉีดแอลกอฮอล์ 70%'
               };
             }
             if (!cleaned) {
               return {
                 badge: 'STEP 3 / 3',
                 short: '3. WIPE WORKING AREA',
-                hint: 'ขั้นตอนที่ 3: คลิกหรือเล็งที่ "ผ้าเช็ด" เพื่อเช็ดพื้นโต๊ะจากด้านในออกด้านหน้า'
+                hint: 'ขั้นตอนที่ 3: จิ้มหรือเล็งที่ "ผ้าเช็ด" เพื่อเช็ดพื้นโต๊ะจากด้านในออกด้านหน้า'
               };
             }
             return {
@@ -693,21 +937,21 @@
 
           glovesClickables.forEach(function (el) {
             el.addEventListener('click', function (evt) {
-              evt.stopPropagation();
+              if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
               putOnGloves();
             });
           });
 
           sprayClickables.forEach(function (el) {
             el.addEventListener('click', function (evt) {
-              evt.stopPropagation();
+              if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
               triggerSpray();
             });
           });
 
           if (wipeCloth) {
             wipeCloth.addEventListener('click', function (evt) {
-              evt.stopPropagation();
+              if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
               triggerWipe();
             });
           }
@@ -767,6 +1011,14 @@
 
           const sceneEl = this.el.sceneEl;
           const homeNavBar = document.querySelector('#home-nav-bar');
+
+          function placeVrUiFixedOnce() {
+            if (vrUiPlaced || !vrUiRoot) return;
+            vrUiRoot.setAttribute('position', '0.25 1.12 -0.25');
+            vrUiRoot.setAttribute('rotation', '-16 0 0');
+            vrUiPlaced = true;
+          }
+
           if (sceneEl) {
             sceneEl.addEventListener('enter-vr', function () {
               inVR = true;
@@ -774,6 +1026,7 @@
               if (guideHud) guideHud.classList.add('xr-hidden');
               if (topActions) topActions.classList.add('xr-hidden');
               if (doneOverlay) doneOverlay.classList.add('is-hidden');
+              placeVrUiFixedOnce();
               if (vrUiRoot) vrUiRoot.setAttribute('visible', true);
               if (vrDonePanel && cleaned) vrDonePanel.setAttribute('visible', true);
               dismissStartOverlay();
@@ -816,7 +1069,7 @@
     <aside id="guide-hud" class="guide-hud" aria-live="polite">
       <div id="hud-step-badge" class="hud-step">STEP 1 / 3</div>
       <p id="hud-hint-text" class="hud-hint">
-        ขั้นตอนที่ 1: คลิกหรือเล็งที่ "กล่องถุงมือ" บนโต๊ะข้างเพื่อสวมถุงมือ
+        ขั้นตอนที่ 1: จิ้มหรือเล็งที่ "กล่องถุงมือ" บนโต๊ะข้างเพื่อสวมถุงมือ
       </p>
     </aside>
 
@@ -824,36 +1077,78 @@
       <button id="btn-top-restart" type="button" class="top-btn">เริ่มใหม่</button>
     </div>
 
-    <a-scene cursor="rayOrigin: mouse" raycaster="objects: .clickable">
+    <a-scene
+      hand-tip-tracker="offsetY: 0"
+      cursor="rayOrigin: mouse"
+      raycaster="objects: .clickable"
+      webxr="requiredFeatures: local-floor; optionalFeatures: hand-tracking, bounded-floor"
+    >
       <a-sky color="#E8EEF2"></a-sky>
 
       <a-light type="ambient" intensity="0.35" color="#FFFFFF"></a-light>
       <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
 
-      <a-entity id="rig" position="0.25 0 0.95">
-        <a-camera position="0 1.55 0">
-          <!-- 3D UI ติดหน้ากล้องเฉพาะโหมด VR -->
-          <a-entity id="vr-ui-root" visible="false" position="0 -0.22 -1.05" scale="0.42 0.42 0.42">
-            <a-entity id="vr-btn-home" position="0 0.08 0">
-              <a-plane class="clickable" width="0.52" height="0.095" color="#102027" material="opacity: 0.92; transparent: true; side: double;"></a-plane>
-              <a-text value="<- BACK TO MENU" align="center" position="0 0 0.015" width="0.85" color="#FFFFFF" raycastable="false"></a-text>
-            </a-entity>
+      <a-entity id="rig" xr-input-switcher xr-camera-height-scale="desktopY: 0" position="0.25 0 0.95">
+        <a-camera position="0 1.55 0"></a-camera>
 
-            <a-entity id="vr-done-panel" visible="false" position="0 0.42 0">
-              <a-plane width="0.78" height="0.32" color="#102027" material="opacity: 0.95; transparent: true; side: double;"></a-plane>
-              <a-text value="COMPLETE" align="center" position="0 0.08 0.015" width="1.25" color="#69F0AE" raycastable="false"></a-text>
-              <a-text id="vr-hint-text" value="COMPLETED: CLEANED!" align="center" position="0 -0.01 0.015" width="0.95" color="#CFD8DC" raycastable="false"></a-text>
-              <a-entity id="vr-btn-restart" position="0 -0.10 0.015">
-                <a-plane class="clickable" width="0.38" height="0.075" color="#1976D2" material="side: double;"></a-plane>
-                <a-text value="RESTART" align="center" position="0 0 0.015" width="0.85" color="#FFFFFF" raycastable="false"></a-text>
-              </a-entity>
-            </a-entity>
-          </a-entity>
-        </a-camera>
+        <a-entity
+          id="left-laser"
+          laser-controls="hand: left"
+          raycaster="objects: .clickable; showLine: true; far: 8"
+        ></a-entity>
+        <a-entity
+          id="right-laser"
+          laser-controls="hand: right"
+          raycaster="objects: .clickable; showLine: true; far: 8"
+        ></a-entity>
+
+        <a-entity id="left-hand" hand-tracking-controls="hand: left; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
+        <a-entity id="right-hand" hand-tracking-controls="hand: right; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
       </a-entity>
 
-      <a-entity laser-controls="hand: right" raycaster="objects: .clickable"></a-entity>
-      <a-entity laser-controls="hand: left" raycaster="objects: .clickable"></a-entity>
+      <!-- แผงปุ่ม VR อยู่นิ่งถาวรใน world space ด้านหน้าผู้เล่น (จิ้มด้วยมือได้) -->
+      <a-entity id="vr-ui-root" visible="false" position="0.25 1.12 -0.25" rotation="-16 0 0">
+        <a-entity id="vr-btn-home" position="-0.17 0 0">
+          <a-plane
+            class="clickable"
+            finger-poke-collider="hitRadius: 0.045; frontTolerance: 0.08; backTolerance: -0.08; cooldown: 800"
+            width="0.26"
+            height="0.07"
+            color="#102027"
+            material="opacity: 0.95; transparent: true; side: double;"
+          ></a-plane>
+          <a-text value="<- BACK TO MENU" align="center" position="0 0 0.012" width="0.54" color="#FFFFFF" raycastable="false"></a-text>
+        </a-entity>
+
+        <a-entity id="vr-btn-restart-bar" position="0.16 0 0">
+          <a-plane
+            class="clickable"
+            finger-poke-collider="hitRadius: 0.045; frontTolerance: 0.08; backTolerance: -0.08; cooldown: 800"
+            width="0.21"
+            height="0.07"
+            color="#1976D2"
+            material="opacity: 0.95; transparent: true; side: double;"
+          ></a-plane>
+          <a-text value="RESTART" align="center" position="0 0 0.012" width="0.54" color="#FFFFFF" raycastable="false"></a-text>
+        </a-entity>
+
+        <a-entity id="vr-done-panel" visible="false" position="0 0.24 0.04">
+          <a-plane width="0.54" height="0.20" color="#102027" material="opacity: 0.95; transparent: true; side: double;"></a-plane>
+          <a-text value="COMPLETE" align="center" position="0 0.055 0.012" width="0.95" color="#69F0AE" raycastable="false"></a-text>
+          <a-text id="vr-hint-text" value="COMPLETED: CLEANED!" align="center" position="0 0.005 0.012" width="0.72" color="#CFD8DC" raycastable="false"></a-text>
+          <a-entity id="vr-btn-restart" position="0 -0.055 0.012">
+            <a-plane
+              class="clickable"
+              finger-poke-collider="hitRadius: 0.045; frontTolerance: 0.08; backTolerance: -0.08; cooldown: 800"
+              width="0.24"
+              height="0.055"
+              color="#1976D2"
+              material="side: double;"
+            ></a-plane>
+            <a-text value="RESTART" align="center" position="0 0 0.012" width="0.58" color="#FFFFFF" raycastable="false"></a-text>
+          </a-entity>
+        </a-entity>
+      </a-entity>
 
       <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
 
@@ -888,8 +1183,8 @@
 
         <!-- กล่องถุงมือวางไว้หน้าสุดบนโต๊ะข้าง -->
         <a-entity id="gloves-item" position="1.65 0.945 0.44">
-          <a-box class="clickable glove-clickable" position="0 0.012 0" width="0.14" height="0.024" depth="0.16" color="#4FC3F7"></a-box>
-          <a-box class="clickable glove-clickable" position="0.03 0.028 0.01" rotation="0 12 0" width="0.11" height="0.016" depth="0.13" color="#29B6F6"></a-box>
+          <a-box class="clickable glove-clickable" finger-poke-collider position="0 0.012 0" width="0.14" height="0.024" depth="0.16" color="#4FC3F7"></a-box>
+          <a-box class="clickable glove-clickable" finger-poke-collider position="0.03 0.028 0.01" rotation="0 12 0" width="0.11" height="0.016" depth="0.13" color="#29B6F6"></a-box>
         </a-entity>
 
         <!-- ผนังด้านหลังและด้านข้าง -->
@@ -931,16 +1226,16 @@
             color="#80D8FF"
           ></a-text>
 
-          <a-box id="btn-led" class="clickable" position="0.68 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#4CAF50"></a-box>
+          <a-box id="btn-led" class="clickable" finger-poke-collider position="0.68 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#4CAF50"></a-box>
           <a-text value="LED" position="0.648 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
 
-          <a-box id="btn-uv" class="clickable" position="0.80 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
+          <a-box id="btn-uv" class="clickable" finger-poke-collider position="0.80 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
           <a-text value="UV" position="0.775 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
 
-          <a-box id="btn-fan" class="clickable" position="0.92 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#03A9F4"></a-box>
+          <a-box id="btn-fan" class="clickable" finger-poke-collider position="0.92 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#03A9F4"></a-box>
           <a-text value="FAN" position="0.888 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
 
-          <a-box id="btn-sash" class="clickable" position="1.04 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#FF9800"></a-box>
+          <a-box id="btn-sash" class="clickable" finger-poke-collider position="1.04 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#FF9800"></a-box>
           <a-text value="SASH" position="0.998 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
         </a-entity>
 
@@ -981,18 +1276,18 @@
         </a-entity>
 
         <!-- ผ้าเช็ดทำความสะอาด วางบนโต๊ะข้าง -->
-        <a-box id="wipe-cloth" class="clickable" visible="true" position="1.86 0.945 0.14" width="0.18" height="0.025" depth="0.15" color="#FFF9C4"></a-box>
+        <a-box id="wipe-cloth" class="clickable" finger-poke-collider visible="true" position="1.86 0.945 0.14" width="0.18" height="0.025" depth="0.15" color="#FFF9C4"></a-box>
 
         <!-- ขวดสเปรย์ วางบนโต๊ะข้าง -->
         <a-entity id="spray-bottle" position="1.61 0.933 0.24">
-          <a-cylinder class="clickable spray-clickable" position="0 0.063 0" radius="0.05" height="0.126" color="#FFFFFF"></a-cylinder>
-          <a-cylinder class="clickable spray-clickable" position="0 0.140 0" radius="0.05" height="0.028" color="#FFFFFF"></a-cylinder>
-          <a-cylinder class="clickable spray-clickable" position="0 0.1624 0" radius="0.02" height="0.0168" color="#FFFFFF"></a-cylinder>
+          <a-cylinder class="clickable spray-clickable" finger-poke-collider position="0 0.063 0" radius="0.05" height="0.126" color="#FFFFFF"></a-cylinder>
+          <a-cylinder class="clickable spray-clickable" finger-poke-collider position="0 0.140 0" radius="0.05" height="0.028" color="#FFFFFF"></a-cylinder>
+          <a-cylinder class="clickable spray-clickable" finger-poke-collider position="0 0.1624 0" radius="0.02" height="0.0168" color="#FFFFFF"></a-cylinder>
 
-          <a-cylinder class="clickable spray-clickable" position="0 0.178 0" radius="0.0195" height="0.016" color="#1565C0"></a-cylinder>
-          <a-box class="clickable spray-clickable" position="-0.012 0.194 0" width="0.056" height="0.018" depth="0.024" color="#1976D2"></a-box>
-          <a-cylinder class="clickable spray-clickable" position="-0.044 0.194 0" rotation="0 0 90" radius="0.008" height="0.012" color="#0D47A1"></a-cylinder>
-          <a-box class="clickable spray-clickable" position="-0.028 0.172 0" rotation="0 0 -15" width="0.009" height="0.028" depth="0.014" color="#1565C0"></a-box>
+          <a-cylinder class="clickable spray-clickable" finger-poke-collider position="0 0.178 0" radius="0.0195" height="0.016" color="#1565C0"></a-cylinder>
+          <a-box class="clickable spray-clickable" finger-poke-collider position="-0.012 0.194 0" width="0.056" height="0.018" depth="0.024" color="#1976D2"></a-box>
+          <a-cylinder class="clickable spray-clickable" finger-poke-collider position="-0.044 0.194 0" rotation="0 0 90" radius="0.008" height="0.012" color="#0D47A1"></a-cylinder>
+          <a-box class="clickable spray-clickable" finger-poke-collider position="-0.028 0.172 0" rotation="0 0 -15" width="0.009" height="0.028" depth="0.014" color="#1565C0"></a-box>
         </a-entity>
       </a-entity>
     </a-scene>
