@@ -381,6 +381,7 @@
           let sashLift = 0;
           let sashOpen = false;
           let sashTargetReached = false;
+          let sashLockedAtTarget = false;
           let ledOn = false;
           let uvOn = false;
           let startupStabilized = false;
@@ -529,8 +530,14 @@
             if (lessonHint) lessonHint.textContent = text;
           }
 
-          function setSashLiftVisual(lift) {
-            sashLift = THREE.MathUtils.clamp(lift, this.data.minLift, this.data.maxLift);
+          function setSashLiftVisual(lift, allowUnlockFromTarget) {
+            const clamped = THREE.MathUtils.clamp(lift, this.data.minLift, this.data.maxLift);
+            if (sashLockedAtTarget && !allowUnlockFromTarget && clamped < this.data.targetLift - this.data.tolerance) {
+              sashLift = this.data.targetLift;
+            } else {
+              sashLift = clamped;
+            }
+
             const h = Math.max(0.58, baseGlassH - sashLift);
             const glassY = baseGlassY + sashLift * 0.5;
             const handleY = baseHandleY + sashLift;
@@ -559,15 +566,17 @@
             const reachedTarget = sashLift >= this.data.targetLift - this.data.tolerance;
             if (reachedTarget && !sashTargetReached) {
               sashTargetReached = true;
+              sashLockedAtTarget = true;
               sashOpen = true;
+              sashLift = this.data.targetLift;
               draggingHandIndex = -1;
               pointerDragging = false;
-              sashLift = this.data.targetLift;
               playConfirmTone();
               updateStatus('OPEN STEP 2: SASH OK\nNext (3): Turn ON LED', '#69F0AE');
-              setHint('ยกกระจกถึงจุดกำหนดแล้ว (✓) ขั้นตอนถัดไป: กด LED เพื่อเปิดไฟส่องสว่าง');
+              setHint('ยกกระจกถึงจุดกำหนดและค้างไว้แล้ว (✓) ขั้นตอนถัดไป: กด LED เพื่อเปิดไฟส่องสว่าง');
             } else if (!reachedTarget) {
               sashTargetReached = false;
+              sashLockedAtTarget = false;
               sashOpen = sashLift > 0.08;
               if (startupStabilized) {
                 clearTimers();
@@ -637,7 +646,7 @@
               return;
             }
 
-            const sashLabel = sashTargetReached ? 'OK' : (sashOpen ? 'MID' : 'DN');
+            const sashLabel = sashTargetReached ? 'LOCK' : (sashOpen ? 'MID' : 'DN');
             statusText.setAttribute(
               'value',
               `FAN:${fanOn ? 'ON' : 'OFF'} SASH:${sashLabel}\nLED:${ledOn ? 'ON' : 'OFF'} UV:${uvOn ? 'ON' : 'OFF'}`
@@ -668,6 +677,7 @@
             fanOn = false;
             sashOpen = false;
             sashTargetReached = false;
+            sashLockedAtTarget = false;
             draggingHandIndex = -1;
             pointerDragging = false;
             ledOn = false;
@@ -677,13 +687,13 @@
 
             if (bannerBoard) bannerBoard.setAttribute('visible', false);
             setFanVisual(false);
-            bindSetSashLift(0);
+            bindSetSashLift(0, true);
             setLedVisual(false);
             setUvVisual(false);
             setBlowerSound(false, false);
 
             updateStatus('START STEP 1:\nTouch FAN to open\n(1.FAN 2.LIFT SASH 3.LED)', '#80D8FF');
-            setHint('เปิดตู้: 1. กด FAN → 2. จับมือจับยก SASH ถึงเส้นเป้า → 3. เปิด LED | ปิดตู้: เลื่อน SASH ลง → ปิด LED → เปิด UV → ครบ 30 นาที → ปิด FAN');
+            setHint('เปิดตู้: 1. กด FAN → 2. จับมือจับยก SASH ถึงเส้นเป้า (ค้างอัตโนมัติ) → 3. เปิด LED | ปิดตู้: เลื่อน SASH ลง → ปิด LED → เปิด UV → ครบ 30 นาที → ปิด FAN');
           }
 
           if (btnFan) {
@@ -862,7 +872,9 @@
           window.addEventListener('mousemove', function (e) {
             if (!pointerDragging) return;
             const dy = pointerStartY - (e.clientY || 0);
-            bindSetSashLift(pointerStartLift + dy * 0.0024);
+            const nextLift = pointerStartLift + dy * 0.0024;
+            const userLowering = dy < -18 && !ledOn;
+            bindSetSashLift(nextLift, userLowering);
             updateStatus();
           });
 
@@ -929,7 +941,8 @@
                 return;
               }
               const deltaY = (tracker.positions[idx].y - grabStartHandY) / Math.max(0.1, unitScale.y);
-              bindSetSashLift(grabStartLift + deltaY);
+              const userLowering = deltaY < -0.04 && !ledOn;
+              bindSetSashLift(grabStartLift + deltaY, userLowering);
               updateStatus();
             }
           }.bind(this);
@@ -953,7 +966,7 @@
           }
 
           setFanVisual(false);
-          bindSetSashLift(0);
+          bindSetSashLift(0, true);
           setLedVisual(false);
           setUvVisual(false);
           updateStatus('START STEP 1:\nTouch FAN to open\n(1.FAN 2.LIFT SASH 3.LED)', '#80D8FF');
@@ -969,7 +982,7 @@
       <div class="lesson-badge">LESSON 1 • MANUAL SASH</div>
       <h1>Startup &amp; Shutdown Sequence</h1>
       <p id="lesson-hint" class="lesson-hint">
-        เปิดตู้: 1. กด FAN → 2. จับมือจับยก SASH ถึงเส้นเป้า → 3. เปิด LED | ปิดตู้: เลื่อน SASH ลง → ปิด LED → เปิด UV → ครบ 30 นาที → ปิด FAN
+        เปิดตู้: 1. กด FAN → 2. จับมือจับยก SASH ถึงเส้นเป้า (ค้างอัตโนมัติ) → 3. เปิด LED | ปิดตู้: เลื่อน SASH ลง → ปิด LED → เปิด UV → ครบ 30 นาที → ปิด FAN
       </p>
       <div class="progress-track">
         <div id="sash-progress-fill" class="progress-fill"></div>
