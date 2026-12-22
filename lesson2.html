@@ -462,8 +462,8 @@
           const vrBtnDoneRestart = document.querySelector('#vr-btn-done-restart');
           let vrUiPlaced = false;
 
-          const glovesRestPos = '1.16 0.945 0.66';
-          const wipeRestPos = '1.30 0.945 0.44';
+          const glovesRestPos = '1.16 0.945 0.81';
+          const wipeRestPos = '1.30 0.945 0.59';
 
           let ledOn = true;
           let uvOn = false;
@@ -580,7 +580,7 @@
             gloved = true;
             if (glovesItem) {
               glovesItem.removeAttribute('animation__don');
-              glovesItem.setAttribute('animation__don', `property: position; from: ${glovesRestPos}; to: 1.16 1.03 0.66; dur: 350; dir: alternate; loop: 1; easing: easeInOutQuad`);
+              glovesItem.setAttribute('animation__don', `property: position; from: ${glovesRestPos}; to: 1.16 1.03 0.81; dur: 350; dir: alternate; loop: 1; easing: easeInOutQuad`);
               setTimeout(() => {
                 if (gloved) glovesItem.setAttribute('position', glovesRestPos);
               }, 720);
@@ -699,7 +699,6 @@
           if (btnRestart) btnRestart.addEventListener('click', resetPractice);
           if (btnTopRestart) btnTopRestart.addEventListener('click', resetPractice);
 
-          // ผูกแยกเฉพาะตัวปุ่มหลัก ไม่ซ้ำ parent/child และกันเด้งซ้อน
           function bindSingleVrButton(el, handler) {
             if (!el) return;
             const plane = el.querySelector('a-plane') || el;
@@ -725,7 +724,6 @@
 
           function placeVrUiFixedOnce() {
             if (vrUiPlaced || !vrLessonUi) return;
-            // วางฝั่งซ้ายล่าง อยู่นิ่งถาวรใน world space
             vrLessonUi.setAttribute('position', '-0.38 0.88 -0.34');
             vrLessonUi.setAttribute('rotation', '-18 32 0');
             vrUiPlaced = true;
@@ -796,7 +794,6 @@
       <a-light type="ambient" intensity="0.35" color="#FFFFFF"></a-light>
       <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
 
-      <!-- ขยับเข้าใกล้อีก 30% -->
       <a-entity id="rig" xr-input-switcher xr-camera-height-scale="desktopY: 0" position="0.35 0 -0.15">
         <a-camera position="0 1.55 0"></a-camera>
         <a-entity id="left-laser" laser-controls="hand: left" raycaster="objects: .clickable; showLine: true; far: 8"></a-entity>
@@ -805,7 +802,6 @@
         <a-entity id="right-hand" hand-tracking-controls="hand: right; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
       </a-entity>
 
-      <!-- แผงปุ่ม VR ฝั่งซ้ายล่าง อยู่นิ่งถาวรใน world space -->
       <a-entity id="vr-lesson-ui" visible="false" position="-0.38 0.88 -0.34" rotation="-18 32 0">
         <a-entity id="vr-btn-home" position="0 0.08 0">
           <a-plane class="clickable" finger-poke-collider="hitRadius: 0.04; frontTolerance: 0.075; backTolerance: -0.075; cooldown: 700" width="0.26" height="0.068" color="#102027" material="opacity: 0.95; transparent: true; side: double;"></a-plane>
@@ -845,7 +841,7 @@
         <a-box position="0 0.882 0.33" width="2.42" height="0.01" depth="0.08" color="#37474F"></a-box>
         <a-box position="0 0.882 -0.32" width="2.42" height="0.01" depth="0.06" color="#37474F"></a-box>
 
-        <a-entity id="side-table" position="1.32 0 0.48">
+        <a-entity id="side-table" position="1.32 0 0.63">
           <a-box position="0 0.918 0" width="0.72" height="0.03" depth="0.74" color="#ECEFF1" material="roughness: 0.4;"></a-box>
           <a-box position="-0.32 0.45 0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
           <a-box position="0.32 0.45 0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
@@ -853,7 +849,7 @@
           <a-box position="0.32 0.45 -0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
         </a-entity>
 
-        <a-entity id="gloves-item" position="1.16 0.945 0.66">
+        <a-entity id="gloves-item" position="1.16 0.945 0.81">
           <a-box class="clickable glove-clickable" finger-poke-collider position="0 0.012 0" width="0.14" height="0.024" depth="0.16" color="#4FC3F7"></a-box>
           <a-box class="clickable glove-clickable" finger-poke-collider position="0.03 0.028 0.01" rotation="0 12 0" width="0.11" height="0.016" depth="0.13" color="#29B6F6"></a-box>
         </a-entity>
@@ -900,9 +896,9 @@
           <a-sphere position="0 0 0" radius="0.045" color="#B3E5FC" material="opacity: 0.55; transparent: true;"></a-sphere>
         </a-entity>
 
-        <a-box id="wipe-cloth" class="clickable" finger-poke-collider visible="true" position="1.30 0.945 0.44" width="0.18" height="0.025" depth="0.15" color="#FFF9C4"></a-box>
+        <a-box id="wipe-cloth" class="clickable" finger-poke-collider visible="true" position="1.30 0.945 0.59" width="0.18" height="0.025" depth="0.15" color="#FFF9C4"></a-box>
 
-        <a-entity id="spray-bottle" position="1.14 0.933 0.50">
+        <a-entity id="spray-bottle" position="1.14 0.933 0.65">
           <a-cylinder class="clickable spray-clickable" finger-poke-collider position="0 0.063 0" radius="0.05" height="0.126" color="#FFFFFF"></a-cylinder>
           <a-cylinder class="clickable spray-clickable" finger-poke-collider position="0 0.178 0" radius="0.0195" height="0.016" color="#1565C0"></a-cylinder>
           <a-box class="clickable spray-clickable" finger-poke-collider position="-0.012 0.194 0" width="0.056" height="0.018" depth="0.024" color="#1976D2"></a-box>
