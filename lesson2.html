@@ -3,15 +3,108 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Thermo 1300 Series A2 - Lesson 2: Cleaning Practice</title>
+    <title>Thermo 1300 Series A2 - Lesson 2: Cleaning Guide</title>
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
     <style>
-      .lesson-hud {
+      .start-overlay,
+      .done-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(13, 31, 45, 0.72);
+        backdrop-filter: blur(6px);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+        transition: opacity 0.25s ease;
+      }
+
+      .start-overlay.is-hidden,
+      .done-overlay.is-hidden {
+        opacity: 0;
+        pointer-events: none;
+        display: none;
+      }
+
+      .start-card,
+      .done-card {
+        width: 100%;
+        max-width: 400px;
+        padding: 28px 24px;
+        border-radius: 18px;
+        background: rgba(16, 32, 39, 0.95);
+        color: #ffffff;
+        text-align: center;
+        border: 1px solid rgba(128, 216, 255, 0.28);
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.35);
+      }
+
+      .done-card {
+        border-color: rgba(76, 175, 80, 0.55);
+      }
+
+      .start-badge,
+      .done-badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: rgba(3, 169, 244, 0.2);
+        color: #80d8ff;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        margin-bottom: 12px;
+      }
+
+      .done-badge {
+        background: rgba(76, 175, 80, 0.22);
+        color: #69f0ae;
+      }
+
+      .start-card h1,
+      .done-card h2 {
+        margin: 0 0 12px;
+        font-size: 22px;
+        font-weight: 700;
+      }
+
+      .start-card p,
+      .done-card p {
+        margin: 0 0 20px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #cfd8dc;
+      }
+
+      .start-btn,
+      .done-btn {
+        width: 100%;
+        padding: 14px 20px;
+        border: 0;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #03a9f4, #1976d2);
+        color: #ffffff;
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 8px 20px rgba(25, 118, 210, 0.4);
+        transition: transform 0.15s ease, filter 0.15s ease;
+      }
+
+      .start-btn:hover,
+      .done-btn:hover {
+        filter: brightness(1.06);
+        transform: translateY(-1px);
+      }
+
+      .guide-hud {
         position: fixed;
         top: calc(14px + env(safe-area-inset-top, 0px));
         left: calc(14px + env(safe-area-inset-left, 0px));
         z-index: 9998;
-        max-width: 400px;
+        max-width: 420px;
         padding: 12px 16px;
         border-radius: 14px;
         background: rgba(16, 32, 39, 0.9);
@@ -22,7 +115,7 @@
         backdrop-filter: blur(6px);
       }
 
-      .lesson-badge {
+      .guide-hud .hud-step {
         display: inline-block;
         padding: 2px 10px;
         border-radius: 999px;
@@ -33,20 +126,14 @@
         margin-bottom: 6px;
       }
 
-      .lesson-hud h1 {
-        margin: 0 0 6px;
-        font-size: 15px;
-        font-weight: 700;
-      }
-
-      .lesson-hint {
+      .guide-hud .hud-hint {
         margin: 0;
         font-size: 13px;
         line-height: 1.5;
         color: #e0f7fa;
       }
 
-      .lesson-actions {
+      .top-actions {
         position: fixed;
         top: calc(14px + env(safe-area-inset-top, 0px));
         right: calc(14px + env(safe-area-inset-right, 0px));
@@ -55,7 +142,7 @@
         gap: 8px;
       }
 
-      .action-btn {
+      .top-btn {
         padding: 10px 14px;
         border: 1px solid rgba(255, 255, 255, 0.22);
         border-radius: 12px;
@@ -66,10 +153,10 @@
         font-weight: 600;
         cursor: pointer;
         backdrop-filter: blur(6px);
-        transition: background 0.15s ease, transform 0.15s ease;
+        transition: transform 0.15s ease, background 0.15s ease;
       }
 
-      .action-btn:hover {
+      .top-btn:hover {
         background: #1976d2;
         transform: translateY(-1px);
       }
@@ -88,14 +175,14 @@
         gap: 8px;
         padding: 10px 18px;
         border-radius: 999px;
-        background: rgba(16, 32, 39, 0.9);
+        background: rgba(16, 32, 39, 0.88);
         color: #ffffff;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
         font-size: 14px;
         font-weight: 600;
         text-decoration: none;
         border: 1px solid rgba(255, 255, 255, 0.22);
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
         backdrop-filter: blur(6px);
         transition: transform 0.15s ease, background 0.15s ease;
       }
@@ -110,247 +197,7 @@
       }
     </style>
     <script>
-      AFRAME.registerComponent('xr-camera-height-scale', {
-        schema: {
-          factor: { type: 'number', default: 0.5 },
-          desktopY: { type: 'number', default: -0.5 }
-        },
-        init: function () {
-          const sceneEl = this.el.sceneEl;
-          this.el.object3D.position.y = this.data.desktopY;
-
-          sceneEl.addEventListener('enter-vr', () => {
-            this.el.object3D.position.y = 0;
-          });
-
-          sceneEl.addEventListener('exit-vr', () => {
-            this.el.object3D.position.y = this.data.desktopY;
-          });
-        }
-      });
-
-      AFRAME.registerComponent('xr-input-switcher', {
-        init: function () {
-          const sceneEl = this.el.sceneEl;
-          const leftLaser = this.el.querySelector('#left-laser');
-          const rightLaser = this.el.querySelector('#right-laser');
-          const leftHand = this.el.querySelector('#left-hand');
-          const rightHand = this.el.querySelector('#right-hand');
-
-          function setLaserEnabled(enabled) {
-            [leftLaser, rightLaser].forEach((el) => {
-              if (!el) return;
-              el.setAttribute('visible', enabled);
-              el.setAttribute('raycaster', 'enabled', enabled);
-            });
-          }
-
-          [leftHand, rightHand].forEach((handEl) => {
-            if (!handEl) return;
-            handEl.addEventListener('hand-tracking-extras-ready', () => setLaserEnabled(false));
-            handEl.addEventListener('model-loaded', () => setLaserEnabled(false));
-          });
-
-          [leftLaser, rightLaser].forEach((laserEl) => {
-            if (!laserEl) return;
-            laserEl.addEventListener('controllerconnected', () => setLaserEnabled(true));
-          });
-
-          sceneEl.addEventListener('enter-vr', () => {
-            const session = sceneEl.xrSession;
-            if (!session) return;
-            const updateMode = (sources) => {
-              const list = Array.from(sources || []);
-              const anyHand = list.some((s) => s.hand);
-              const anyGamepad = list.some((s) => s.gamepad);
-              if (anyGamepad && !anyHand) setLaserEnabled(true);
-              else if (anyHand) setLaserEnabled(false);
-            };
-            updateMode(session.inputSources);
-            session.addEventListener('inputsourceschange', (e) => updateMode(e.session.inputSources));
-          });
-        }
-      });
-
-      AFRAME.registerComponent('hand-tip-tracker', {
-        schema: {
-          offsetY: { type: 'number', default: 0 }
-        },
-        init: function () {
-          this.hands = [
-            { el: document.querySelector('#left-hand'), handedness: 'left' },
-            { el: document.querySelector('#right-hand'), handedness: 'right' }
-          ];
-          this.positions = [new THREE.Vector3(), new THREE.Vector3()];
-          this.active = [false, false];
-          this.markers = [];
-          this.tmpVec = new THREE.Vector3();
-
-          for (let i = 0; i < 2; i++) {
-            const marker = document.createElement('a-sphere');
-            marker.setAttribute('radius', '0.012');
-            marker.setAttribute('color', '#FF1744');
-            marker.setAttribute('visible', 'false');
-            this.el.appendChild(marker);
-            this.markers.push(marker);
-          }
-        },
-        tick: function () {
-          const sceneEl = this.el;
-          const isVR = sceneEl.is('vr-mode');
-          const frame = sceneEl.frame;
-          const renderer = sceneEl.renderer;
-          const xr = renderer && renderer.xr;
-          const session = sceneEl.xrSession;
-          const refSpace = xr && xr.getReferenceSpace ? xr.getReferenceSpace() : null;
-          const xrCam = xr && xr.getCamera ? xr.getCamera() : null;
-          const rig = sceneEl.querySelector('#rig');
-
-          for (let i = 0; i < this.hands.length; i++) {
-            const { el: handEl, handedness } = this.hands[i];
-            const marker = this.markers[i];
-            this.active[i] = false;
-
-            if (!handEl || !handEl.object3D || !handEl.object3D.visible) {
-              if (marker) marker.setAttribute('visible', false);
-              continue;
-            }
-
-            let found = false;
-
-            const comp = handEl.components && handEl.components['hand-tracking-controls'];
-            if (comp && comp.jointEls) {
-              const tipEl = comp.jointEls['index-finger-tip'] || comp.jointEls['index-finger-phalanx-distal'];
-              if (tipEl && tipEl.object3D) {
-                tipEl.object3D.updateMatrixWorld(true);
-                tipEl.object3D.getWorldPosition(this.positions[i]);
-                found = true;
-              }
-            }
-
-            if (!found && isVR && frame && refSpace && session) {
-              for (const src of session.inputSources) {
-                if (!src.hand || src.handedness !== handedness) continue;
-                const tipJoint = src.hand.get('index-finger-tip');
-                if (!tipJoint) continue;
-                const pose = frame.getJointPose(tipJoint, refSpace);
-                if (pose && pose.transform) {
-                  this.tmpVec.set(
-                    pose.transform.position.x,
-                    pose.transform.position.y,
-                    pose.transform.position.z
-                  );
-                  if (xrCam && xrCam.parent && xrCam.parent !== sceneEl.object3D) {
-                    this.tmpVec.applyMatrix4(xrCam.parent.matrixWorld);
-                  } else if (rig && rig.object3D && rig.object3D.position.y !== 0) {
-                    this.tmpVec.y += rig.object3D.position.y;
-                  }
-                  this.positions[i].copy(this.tmpVec);
-                  found = true;
-                  break;
-                }
-              }
-            }
-
-            if (found) {
-              this.positions[i].y += this.data.offsetY;
-              this.active[i] = true;
-              if (marker) {
-                marker.object3D.position.copy(this.positions[i]);
-                marker.object3D.updateMatrixWorld(true);
-                marker.setAttribute('visible', true);
-              }
-            } else if (marker) {
-              marker.setAttribute('visible', false);
-            }
-          }
-        }
-      });
-
-      AFRAME.registerComponent('finger-poke-collider', {
-        schema: {
-          hitRadius: { type: 'number', default: 0.025 },
-          frontTolerance: { type: 'number', default: 0.045 },
-          backTolerance: { type: 'number', default: -0.045 },
-          dwellMs: { type: 'number', default: 0 },
-          cooldown: { type: 'number', default: 550 }
-        },
-        init: function () {
-          this.lastTouchTime = 0;
-          this.enterTime = 0;
-          this.wasInside = false;
-          this.firedThisTouch = false;
-
-          this.btnCenter = new THREE.Vector3();
-          this.btnNormal = new THREE.Vector3();
-          this.delta = new THREE.Vector3();
-          this.btnQuat = new THREE.Quaternion();
-          this.btnScale = new THREE.Vector3();
-        },
-        tick: function (time) {
-          if (!this.el.getAttribute('visible')) return;
-          const parent = this.el.parentElement;
-          if (parent && parent.getAttribute('visible') === false) return;
-
-          const trackerComp = this.el.sceneEl && this.el.sceneEl.components && this.el.sceneEl.components['hand-tip-tracker'];
-          if (!trackerComp) return;
-
-          this.el.object3D.updateMatrixWorld(true);
-          this.el.object3D.getWorldPosition(this.btnCenter);
-          const geo = this.el.getAttribute('geometry') || {};
-          this.el.object3D.getWorldScale(this.btnScale);
-
-          const halfW = ((geo.width || 0.085) * 0.5) * this.btnScale.x;
-          const halfH = ((geo.height || 0.052) * 0.5) * this.btnScale.y;
-
-          this.el.object3D.getWorldQuaternion(this.btnQuat);
-          this.btnNormal.set(0, 0, 1).applyQuaternion(this.btnQuat).normalize();
-
-          let inside = false;
-          for (let i = 0; i < 2; i++) {
-            if (!trackerComp.active[i]) continue;
-
-            this.delta.subVectors(trackerComp.positions[i], this.btnCenter);
-            const signedDepth = this.delta.dot(this.btnNormal);
-
-            if (signedDepth > this.data.frontTolerance || signedDepth < this.data.backTolerance) continue;
-
-            const planarDistSq = Math.max(0, this.delta.lengthSq() - signedDepth * signedDepth);
-            const maxPlanar = Math.max(halfW, halfH) + this.data.hitRadius;
-
-            if (planarDistSq <= maxPlanar * maxPlanar) {
-              inside = true;
-              break;
-            }
-          }
-
-          if (inside) {
-            if (!this.wasInside) {
-              this.enterTime = time;
-              this.firedThisTouch = false;
-            }
-            if (
-              !this.firedThisTouch &&
-              time - this.enterTime >= this.data.dwellMs &&
-              time - this.lastTouchTime >= this.data.cooldown
-            ) {
-              this.firedThisTouch = true;
-              this.lastTouchTime = time;
-              this.el.emit('click');
-              this.el.setAttribute(
-                'animation__poke',
-                'property: scale; from: 1.15 1.15 1.15; to: 1 1 1; dur: 150; easing: easeOutQuad'
-              );
-            }
-          } else {
-            this.firedThisTouch = false;
-          }
-
-          this.wasInside = inside;
-        }
-      });
-
-      AFRAME.registerComponent('bsc-lesson2-controller', {
+      AFRAME.registerComponent('bsc-cleaning-controller', {
         init: function () {
           const ledLight = document.querySelector('#bsc-led-light');
           const uvLight = document.querySelector('#bsc-uv-light');
@@ -373,16 +220,24 @@
           const btnFan = document.querySelector('#btn-fan');
           const btnSash = document.querySelector('#btn-sash');
 
-          const lessonHint = document.querySelector('#lesson-hint');
-          const btnRestart2D = document.querySelector('#btn-restart-lesson');
-          const homeNavBar = document.querySelector('#home-nav-bar');
-          const lessonHud = document.querySelector('#lesson-hud');
-          const lessonActions = document.querySelector('#lesson-actions');
+          const startOverlay = document.querySelector('#start-overlay');
+          const btnStartPractice = document.querySelector('#btn-start-practice');
+
+          const guideHud = document.querySelector('#guide-hud');
+          const hudStepBadge = document.querySelector('#hud-step-badge');
+          const hudHintText = document.querySelector('#hud-hint-text');
+          const topActions = document.querySelector('#top-actions');
+          const btnTopRestart = document.querySelector('#btn-top-restart');
+
+          const doneOverlay = document.querySelector('#done-overlay');
+          const btnRestart = document.querySelector('#btn-restart');
 
           // 3D UI สำหรับโหมด VR
-          const vrLessonUi = document.querySelector('#vr-lesson-ui');
-          const vrBtnHome = document.querySelector('#vr-btn-home');
+          const vrUiRoot = document.querySelector('#vr-ui-root');
+          const vrDonePanel = document.querySelector('#vr-done-panel');
+          const vrHintText = document.querySelector('#vr-hint-text');
           const vrBtnRestart = document.querySelector('#vr-btn-restart');
+          const vrBtnHome = document.querySelector('#vr-btn-home');
 
           const glovesRestPos = '1.65 0.945 0.44';
           const wipeRestPos = '1.86 0.945 0.14';
@@ -395,6 +250,135 @@
           let sprayed = false;
           let cleaned = false;
           let sprayTimers = [];
+          let inVR = false;
+
+          function getStepInfo() {
+            if (!fanOn || !sashOpen) {
+              return {
+                badge: 'PREP',
+                short: 'FAN & SASH',
+                hint: 'คำแนะนำ: ตรวจสอบว่าเปิดพัดลม (FAN) และยกบานกระจก (SASH) ก่อนเริ่มทำความสะอาด'
+              };
+            }
+            if (!gloved) {
+              return {
+                badge: 'STEP 1 / 3',
+                short: '1. GLOVES',
+                hint: 'ขั้นตอนที่ 1: คลิกหรือเล็งที่ "กล่องถุงมือ" บนโต๊ะข้างเพื่อสวมถุงมือ'
+              };
+            }
+            if (!sprayed) {
+              return {
+                badge: 'STEP 2 / 3',
+                short: '2. SPRAY',
+                hint: 'ขั้นตอนที่ 2: คลิกหรือเล็งที่ "ขวดสเปรย์" เพื่อฉีดแอลกอฮอล์ 70%'
+              };
+            }
+            if (!cleaned) {
+              return {
+                badge: 'STEP 3 / 3',
+                short: '3. WIPE',
+                hint: 'ขั้นตอนที่ 3: คลิกหรือเล็งที่ "ผ้าเช็ด" เพื่อเช็ดพื้นโต๊ะจากด้านในออกด้านหน้า'
+              };
+            }
+            return {
+              badge: 'COMPLETED',
+              short: 'CLEANED!',
+              hint: 'ทำความสะอาดเสร็จสมบูรณ์แล้ว สามารถกด "เริ่มฝึกใหม่" เพื่อทบทวนซ้ำได้'
+            };
+          }
+
+          function syncGuidance(overrideMsg, overrideColor) {
+            const info = getStepInfo();
+            if (hudStepBadge) hudStepBadge.textContent = info.badge;
+            if (hudHintText) hudHintText.textContent = info.hint;
+            if (vrHintText) vrHintText.setAttribute('value', `${info.badge}: ${info.short}`);
+
+            if (readyLed) {
+              if (fanOn && sashOpen) {
+                readyLed.setAttribute('color', '#00E676');
+              } else if (fanOn || sashOpen) {
+                readyLed.setAttribute('color', '#F44336');
+              } else {
+                readyLed.setAttribute('color', '#546E7A');
+              }
+            }
+
+            if (!statusText) return;
+            if (overrideMsg) {
+              statusText.setAttribute('value', overrideMsg);
+              statusText.setAttribute('color', overrideColor || '#FFEB3B');
+              return;
+            }
+            statusText.setAttribute('value', `GUIDE MODE\n${info.short}`);
+            statusText.setAttribute('color', cleaned ? '#69F0AE' : '#80D8FF');
+          }
+
+          function showDonePanel() {
+            if (doneOverlay && !inVR) {
+              doneOverlay.classList.remove('is-hidden');
+            }
+            if (vrDonePanel) {
+              vrDonePanel.setAttribute('visible', true);
+            }
+          }
+
+          function resetPractice() {
+            clearSprayTimers();
+            gloved = false;
+            sprayed = false;
+            cleaned = false;
+            ledOn = true;
+            uvOn = false;
+            fanOn = true;
+            sashOpen = true;
+
+            if (workSurface) workSurface.setAttribute('color', '#546E7A');
+            if (glovesItem) {
+              glovesItem.removeAttribute('animation__don');
+              glovesItem.setAttribute('position', glovesRestPos);
+            }
+            if (wipeCloth) {
+              wipeCloth.removeAttribute('animation__wipe');
+              wipeCloth.setAttribute('position', wipeRestPos);
+            }
+            if (sprayBottle) {
+              sprayBottle.removeAttribute('animation__tilt');
+              sprayBottle.setAttribute('rotation', '0 0 0');
+            }
+            if (sprayMist) sprayMist.setAttribute('visible', false);
+
+            if (ledLight) ledLight.setAttribute('light', 'intensity', 0.35);
+            if (btnLed) btnLed.setAttribute('color', '#4CAF50');
+            if (uvLight) {
+              uvLight.setAttribute('visible', false);
+              uvLight.setAttribute('light', 'intensity', 0);
+            }
+            if (btnUv) btnUv.setAttribute('color', '#ECEFF1');
+            if (airflowGroup) airflowGroup.setAttribute('visible', true);
+            if (btnFan) btnFan.setAttribute('color', '#03A9F4');
+
+            if (sashGlass) {
+              sashGlass.removeAttribute('animation__pos');
+              sashGlass.removeAttribute('animation__h');
+              sashGlass.setAttribute('position', '0 1.48 0.37');
+              sashGlass.setAttribute('height', '0.64');
+            }
+            if (sashHandleL) {
+              sashHandleL.removeAttribute('animation__hpl');
+              sashHandleL.setAttribute('position', '-0.35 1.18 0.40');
+            }
+            if (sashHandleR) {
+              sashHandleR.removeAttribute('animation__hpr');
+              sashHandleR.setAttribute('position', '0.35 1.18 0.40');
+            }
+            if (btnSash) btnSash.setAttribute('color', '#FF9800');
+
+            if (doneOverlay) doneOverlay.classList.add('is-hidden');
+            if (vrDonePanel) vrDonePanel.setAttribute('visible', false);
+            setBlowerSound(true, false);
+            syncGuidance();
+          }
 
           // Web Audio API: เสียง Blower ของตู้ BSC
           let audioCtx = null;
@@ -504,10 +488,6 @@
             sprayTimers = [];
           }
 
-          function setHint(text) {
-            if (lessonHint) lessonHint.textContent = text;
-          }
-
           function playSingleSprayBurst() {
             if (sprayBottle) {
               sprayBottle.removeAttribute('animation__tilt');
@@ -531,37 +511,6 @@
             }
           }
 
-          function getCurrentStepLabel() {
-            if (!fanOn || !sashOpen) return 'CHECK FAN/SASH';
-            if (!gloved) return 'STEP 1: GLOVES';
-            if (!sprayed) return 'STEP 2: SPRAY';
-            if (!cleaned) return 'STEP 3: WIPE';
-            return 'DONE: CLEAN';
-          }
-
-          function updateStatus(msg, colorOverride) {
-            if (readyLed) {
-              if (fanOn && sashOpen) {
-                readyLed.setAttribute('color', '#00E676');
-              } else if (fanOn || sashOpen) {
-                readyLed.setAttribute('color', '#F44336');
-              } else {
-                readyLed.setAttribute('color', '#546E7A');
-              }
-            }
-
-            if (!statusText) return;
-
-            if (msg) {
-              statusText.setAttribute('value', msg);
-              statusText.setAttribute('color', colorOverride || '#FFEB3B');
-              return;
-            }
-
-            statusText.setAttribute('value', `GUIDE MODE\n${getCurrentStepLabel()}`);
-            statusText.setAttribute('color', cleaned ? '#69F0AE' : '#80D8FF');
-          }
-
           function putOnGloves() {
             ensureBlowerAudio();
             gloved = true;
@@ -576,20 +525,19 @@
                 glovesItem.setAttribute('position', glovesRestPos);
               }, 720);
             }
-            updateStatus();
-            setHint('สวมถุงมือแล้ว ขั้นตอนถัดไป: คลิกหรือแตะ "ขวดสเปรย์" เพื่อฉีดแอลกอฮอล์ 70%');
+            syncGuidance();
           }
 
           function triggerSpray() {
             ensureBlowerAudio();
             if (!fanOn || !sashOpen) {
-              updateStatus('OPEN FAN & SASH', '#FFEB3B');
-              setHint('คำใบ้: ควรเปิดพัดลม (FAN) และยกบานกระจก (SASH) ก่อนฉีดทำความสะอาด');
+              syncGuidance('OPEN FAN & SASH', '#FFEB3B');
+              if (hudHintText) hudHintText.textContent = 'คำใบ้: เปิดพัดลม (FAN) และยกบานกระจก (SASH) ก่อนฉีดแอลกอฮอล์';
               return;
             }
             if (!gloved) {
-              updateStatus('GLOVES FIRST', '#FFEB3B');
-              setHint('คำใบ้: สวมถุงมือที่โต๊ะข้างก่อนฉีดสเปรย์แอลกอฮอล์');
+              syncGuidance('GLOVES FIRST', '#FFEB3B');
+              if (hudHintText) hudHintText.textContent = 'คำใบ้: แนะนำให้สวมถุงมือ (ขั้นตอนที่ 1) ก่อนฉีดสเปรย์';
               return;
             }
 
@@ -612,25 +560,24 @@
             }, burstCount * intervalMs);
             sprayTimers.push(doneTimer);
 
-            updateStatus();
-            setHint('ฉีดแอลกอฮอล์แล้ว ขั้นตอนถัดไป: คลิกหรือแตะ "ผ้าเช็ด" เพื่อเช็ดพื้นโต๊ะจากด้านในออกด้านหน้า');
+            syncGuidance();
           }
 
           function triggerWipe() {
             ensureBlowerAudio();
             if (!fanOn || !sashOpen) {
-              updateStatus('OPEN FAN & SASH', '#FFEB3B');
-              setHint('คำใบ้: เปิดพัดลม (FAN) และยกบานกระจก (SASH) ก่อนเช็ดทำความสะอาด');
+              syncGuidance('OPEN FAN & SASH', '#FFEB3B');
+              if (hudHintText) hudHintText.textContent = 'คำใบ้: เปิดพัดลม (FAN) และยกบานกระจก (SASH) ก่อนเช็ดพื้นโต๊ะ';
               return;
             }
             if (!gloved) {
-              updateStatus('GLOVES FIRST', '#FFEB3B');
-              setHint('คำใบ้: สวมถุงมือให้เรียบร้อยก่อนเช็ดพื้นที่ทำงาน');
+              syncGuidance('GLOVES FIRST', '#FFEB3B');
+              if (hudHintText) hudHintText.textContent = 'คำใบ้: สวมถุงมือก่อนเช็ดพื้นโต๊ะ';
               return;
             }
             if (!sprayed) {
-              updateStatus('SPRAY FIRST', '#FFEB3B');
-              setHint('คำใบ้: ฉีดสเปรย์แอลกอฮอล์ลงบนพื้นโต๊ะก่อนใช้ผ้าเช็ด');
+              syncGuidance('SPRAY FIRST', '#FFEB3B');
+              if (hudHintText) hudHintText.textContent = 'คำใบ้: ฉีดสเปรย์แอลกอฮอล์ลงบนพื้นโต๊ะก่อนใช้ผ้าเช็ด';
               return;
             }
 
@@ -650,64 +597,11 @@
             if (workSurface) {
               workSurface.setAttribute('color', '#607D8B');
             }
-            updateStatus('CLEANED!', '#69F0AE');
-            setHint('ทำความสะอาดเสร็จสมบูรณ์แล้ว! กด "เริ่มใหม่" เพื่อฝึกซ้ำ หรือไปต่อโหมดสอบได้');
-          }
+            syncGuidance('CLEANED!', '#69F0AE');
 
-          function resetLesson() {
-            clearSprayTimers();
-            gloved = false;
-            sprayed = false;
-            cleaned = false;
-            ledOn = true;
-            uvOn = false;
-            fanOn = true;
-            sashOpen = true;
-
-            if (workSurface) workSurface.setAttribute('color', '#546E7A');
-            if (glovesItem) {
-              glovesItem.removeAttribute('animation__don');
-              glovesItem.setAttribute('position', glovesRestPos);
-            }
-            if (wipeCloth) {
-              wipeCloth.removeAttribute('animation__wipe');
-              wipeCloth.setAttribute('position', wipeRestPos);
-            }
-            if (sprayBottle) {
-              sprayBottle.removeAttribute('animation__tilt');
-              sprayBottle.setAttribute('rotation', '0 0 0');
-            }
-            if (sprayMist) sprayMist.setAttribute('visible', false);
-
-            if (ledLight) ledLight.setAttribute('light', 'intensity', 0.35);
-            if (btnLed) btnLed.setAttribute('color', '#4CAF50');
-            if (uvLight) {
-              uvLight.setAttribute('visible', false);
-              uvLight.setAttribute('light', 'intensity', 0);
-            }
-            if (btnUv) btnUv.setAttribute('color', '#ECEFF1');
-            if (airflowGroup) airflowGroup.setAttribute('visible', true);
-            if (btnFan) btnFan.setAttribute('color', '#03A9F4');
-
-            if (sashGlass) {
-              sashGlass.removeAttribute('animation__pos');
-              sashGlass.removeAttribute('animation__h');
-              sashGlass.setAttribute('position', '0 1.48 0.37');
-              sashGlass.setAttribute('height', '0.64');
-            }
-            if (sashHandleL) {
-              sashHandleL.removeAttribute('animation__hpl');
-              sashHandleL.setAttribute('position', '-0.35 1.18 0.40');
-            }
-            if (sashHandleR) {
-              sashHandleR.removeAttribute('animation__hpr');
-              sashHandleR.setAttribute('position', '0.35 1.18 0.40');
-            }
-            if (btnSash) btnSash.setAttribute('color', '#FF9800');
-
-            setBlowerSound(true, false);
-            updateStatus();
-            setHint('ขั้นตอนการทำความสะอาดตู้ BSC: 1. สวมถุงมือ → 2. ฉีดสเปรย์แอลกอฮอล์ → 3. เช็ดพื้นโต๊ะ (ไม่จำกัดเวลา ไม่หักคะแนน)');
+            setTimeout(function () {
+              showDonePanel();
+            }, 900);
           }
 
           if (btnLed) {
@@ -716,7 +610,7 @@
               ledOn = !ledOn;
               if (ledLight) ledLight.setAttribute('light', 'intensity', ledOn ? 0.35 : 0);
               btnLed.setAttribute('color', ledOn ? '#4CAF50' : '#ECEFF1');
-              updateStatus();
+              syncGuidance();
             });
           }
 
@@ -724,7 +618,7 @@
             btnUv.addEventListener('click', function () {
               ensureBlowerAudio();
               if (sashOpen && !uvOn) {
-                setHint('คำใบ้: ปิดบานกระจก (SASH) ก่อนเปิดไฟ UV');
+                if (hudHintText) hudHintText.textContent = 'คำใบ้: ปิดบานกระจก (SASH) ก่อนเปิดไฟ UV';
                 return;
               }
               uvOn = !uvOn;
@@ -733,21 +627,21 @@
                 uvLight.setAttribute('light', 'intensity', uvOn ? 0.8 : 0);
               }
               btnUv.setAttribute('color', uvOn ? '#9C27B0' : '#ECEFF1');
-              updateStatus();
+              syncGuidance();
             });
           }
 
           if (btnFan) {
             btnFan.addEventListener('click', function () {
               if (fanOn && sashOpen) {
-                setHint('คำใบ้: ปิดบานกระจก (SASH) ก่อนปิดพัดลม');
+                if (hudHintText) hudHintText.textContent = 'คำใบ้: ปิดบานกระจก (SASH) ก่อนปิดพัดลม';
                 return;
               }
               fanOn = !fanOn;
               if (airflowGroup) airflowGroup.setAttribute('visible', fanOn);
               btnFan.setAttribute('color', fanOn ? '#03A9F4' : '#ECEFF1');
               setBlowerSound(fanOn, false);
-              updateStatus();
+              syncGuidance();
             });
           }
 
@@ -755,7 +649,7 @@
             btnSash.addEventListener('click', function () {
               ensureBlowerAudio();
               if (!sashOpen && !fanOn) {
-                setHint('คำใบ้: เปิดพัดลม (FAN) ก่อนยกบานกระจก');
+                if (hudHintText) hudHintText.textContent = 'คำใบ้: เปิดพัดลม (FAN) ก่อนยกบานกระจก';
                 return;
               }
 
@@ -793,7 +687,7 @@
                 }
                 btnSash.setAttribute('color', '#ECEFF1');
               }
-              updateStatus();
+              syncGuidance();
             });
           }
 
@@ -818,9 +712,38 @@
             });
           }
 
-          if (btnRestart2D) {
-            btnRestart2D.addEventListener('click', function () {
-              resetLesson();
+          function dismissStartOverlay() {
+            if (startOverlay) {
+              startOverlay.classList.add('is-hidden');
+              setTimeout(function () {
+                startOverlay.style.display = 'none';
+              }, 260);
+            }
+          }
+
+          if (btnStartPractice) {
+            btnStartPractice.addEventListener('click', function () {
+              const ctx = ensureBlowerAudio();
+              if (ctx && ctx.state === 'suspended') {
+                ctx.resume().then(function () {
+                  if (fanOn) setBlowerSound(true, true);
+                }).catch(function () {});
+              } else if (fanOn) {
+                setBlowerSound(true, true);
+              }
+              dismissStartOverlay();
+            });
+          }
+
+          if (btnRestart) {
+            btnRestart.addEventListener('click', function () {
+              resetPractice();
+            });
+          }
+
+          if (btnTopRestart) {
+            btnTopRestart.addEventListener('click', function () {
+              resetPractice();
             });
           }
 
@@ -837,105 +760,104 @@
             });
           }
 
-          bindVrButton(vrBtnRestart, resetLesson);
+          bindVrButton(vrBtnRestart, resetPractice);
           bindVrButton(vrBtnHome, function () {
             window.location.href = 'index.html';
           });
 
           const sceneEl = this.el.sceneEl;
+          const homeNavBar = document.querySelector('#home-nav-bar');
           if (sceneEl) {
             sceneEl.addEventListener('enter-vr', function () {
-              if (lessonHud) lessonHud.classList.add('xr-hidden');
-              if (lessonActions) lessonActions.classList.add('xr-hidden');
+              inVR = true;
               if (homeNavBar) homeNavBar.classList.add('xr-hidden');
-              if (vrLessonUi) vrLessonUi.setAttribute('visible', true);
+              if (guideHud) guideHud.classList.add('xr-hidden');
+              if (topActions) topActions.classList.add('xr-hidden');
+              if (doneOverlay) doneOverlay.classList.add('is-hidden');
+              if (vrUiRoot) vrUiRoot.setAttribute('visible', true);
+              if (vrDonePanel && cleaned) vrDonePanel.setAttribute('visible', true);
+              dismissStartOverlay();
               if (fanOn) setBlowerSound(true, true);
             });
             sceneEl.addEventListener('exit-vr', function () {
-              if (lessonHud) lessonHud.classList.remove('xr-hidden');
-              if (lessonActions) lessonActions.classList.remove('xr-hidden');
+              inVR = false;
               if (homeNavBar) homeNavBar.classList.remove('xr-hidden');
-              if (vrLessonUi) vrLessonUi.setAttribute('visible', false);
+              if (guideHud) guideHud.classList.remove('xr-hidden');
+              if (topActions) topActions.classList.remove('xr-hidden');
+              if (vrUiRoot) vrUiRoot.setAttribute('visible', false);
+              if (doneOverlay && cleaned) doneOverlay.classList.remove('is-hidden');
             });
           }
 
-          updateStatus();
+          syncGuidance();
         }
       });
     </script>
   </head>
   <body>
-    <aside id="lesson-hud" class="lesson-hud" aria-label="คำแนะนำบทเรียน">
-      <div class="lesson-badge">LESSON 2 • GUIDED PRACTICE</div>
-      <h1>Cleaning &amp; Disinfection</h1>
-      <p id="lesson-hint" class="lesson-hint">
-        ขั้นตอนการทำความสะอาดตู้ BSC: 1. สวมถุงมือ → 2. ฉีดสเปรย์แอลกอฮอล์ → 3. เช็ดพื้นโต๊ะ (ไม่จำกัดเวลา ไม่หักคะแนน)
+    <div id="start-overlay" class="start-overlay" role="dialog" aria-modal="true" aria-labelledby="start-title">
+      <div class="start-card">
+        <div class="start-badge">LESSON 2 • GUIDED PRACTICE</div>
+        <h1 id="start-title">ฝึกทำความสะอาดตู้ BSC</h1>
+        <p>1. สวมถุงมือ → 2. ฉีดแอลกอฮอล์ → 3. เช็ดพื้นโต๊ะ<br />ไม่จำกัดเวลา ไม่เก็บคะแนน</p>
+        <button id="btn-start-practice" type="button" class="start-btn">กดเพื่อเริ่มการฝึก</button>
+      </div>
+    </div>
+
+    <div id="done-overlay" class="done-overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="done-title">
+      <div class="done-card">
+        <div class="done-badge">COMPLETE</div>
+        <h2 id="done-title">ทำความสะอาดเสร็จสมบูรณ์</h2>
+        <p>ฝึกครบทั้ง 3 ขั้นตอนแล้ว สามารถเริ่มฝึกใหม่หรือกลับเมนูหลักได้</p>
+        <button id="btn-restart" type="button" class="done-btn">เริ่มฝึกใหม่</button>
+      </div>
+    </div>
+
+    <aside id="guide-hud" class="guide-hud" aria-live="polite">
+      <div id="hud-step-badge" class="hud-step">STEP 1 / 3</div>
+      <p id="hud-hint-text" class="hud-hint">
+        ขั้นตอนที่ 1: คลิกหรือเล็งที่ "กล่องถุงมือ" บนโต๊ะข้างเพื่อสวมถุงมือ
       </p>
     </aside>
 
-    <div id="lesson-actions" class="lesson-actions">
-      <button id="btn-restart-lesson" type="button" class="action-btn">เริ่มใหม่</button>
+    <div id="top-actions" class="top-actions">
+      <button id="btn-top-restart" type="button" class="top-btn">เริ่มใหม่</button>
     </div>
 
-    <a-scene
-      hand-tip-tracker="offsetY: 0"
-      cursor="rayOrigin: mouse"
-      raycaster="objects: .clickable"
-      webxr="requiredFeatures: local-floor; optionalFeatures: hand-tracking, bounded-floor"
-    >
+    <a-scene cursor="rayOrigin: mouse" raycaster="objects: .clickable">
       <a-sky color="#E8EEF2"></a-sky>
 
       <a-light type="ambient" intensity="0.35" color="#FFFFFF"></a-light>
       <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
 
-      <a-entity id="rig" xr-input-switcher xr-camera-height-scale="factor: 0.5; desktopY: -0.5" position="0 -0.5 0">
-        <a-camera position="0 0 0">
+      <a-entity id="rig" position="0.25 0 0.95">
+        <a-camera position="0 1.55 0">
           <!-- 3D UI ติดหน้ากล้องเฉพาะโหมด VR -->
-          <a-entity id="vr-lesson-ui" visible="false" position="0 -0.22 -1.05" scale="0.42 0.42 0.42">
-            <a-entity id="vr-btn-home" position="-0.30 0.08 0">
-              <a-plane
-                class="clickable"
-                finger-poke-collider
-                width="0.48"
-                height="0.095"
-                color="#102027"
-                material="opacity: 0.92; transparent: true; side: double;"
-              ></a-plane>
-              <a-text value="<- BACK TO MENU" align="center" position="0 0 0.015" width="0.82" color="#FFFFFF" raycastable="false"></a-text>
+          <a-entity id="vr-ui-root" visible="false" position="0 -0.22 -1.05" scale="0.42 0.42 0.42">
+            <a-entity id="vr-btn-home" position="0 0.08 0">
+              <a-plane class="clickable" width="0.52" height="0.095" color="#102027" material="opacity: 0.92; transparent: true; side: double;"></a-plane>
+              <a-text value="<- BACK TO MENU" align="center" position="0 0 0.015" width="0.85" color="#FFFFFF" raycastable="false"></a-text>
             </a-entity>
 
-            <a-entity id="vr-btn-restart" position="0.24 0.08 0">
-              <a-plane
-                class="clickable"
-                finger-poke-collider
-                width="0.38"
-                height="0.095"
-                color="#1976D2"
-                material="opacity: 0.95; transparent: true; side: double;"
-              ></a-plane>
-              <a-text value="RESTART" align="center" position="0 0 0.015" width="0.82" color="#FFFFFF" raycastable="false"></a-text>
+            <a-entity id="vr-done-panel" visible="false" position="0 0.42 0">
+              <a-plane width="0.78" height="0.32" color="#102027" material="opacity: 0.95; transparent: true; side: double;"></a-plane>
+              <a-text value="COMPLETE" align="center" position="0 0.08 0.015" width="1.25" color="#69F0AE" raycastable="false"></a-text>
+              <a-text id="vr-hint-text" value="COMPLETED: CLEANED!" align="center" position="0 -0.01 0.015" width="0.95" color="#CFD8DC" raycastable="false"></a-text>
+              <a-entity id="vr-btn-restart" position="0 -0.10 0.015">
+                <a-plane class="clickable" width="0.38" height="0.075" color="#1976D2" material="side: double;"></a-plane>
+                <a-text value="RESTART" align="center" position="0 0 0.015" width="0.85" color="#FFFFFF" raycastable="false"></a-text>
+              </a-entity>
             </a-entity>
           </a-entity>
         </a-camera>
-
-        <a-entity
-          id="left-laser"
-          laser-controls="hand: left"
-          raycaster="objects: .clickable; showLine: true; far: 8"
-        ></a-entity>
-        <a-entity
-          id="right-laser"
-          laser-controls="hand: right"
-          raycaster="objects: .clickable; showLine: true; far: 8"
-        ></a-entity>
-
-        <a-entity id="left-hand" hand-tracking-controls="hand: left; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
-        <a-entity id="right-hand" hand-tracking-controls="hand: right; modelStyle: mesh; modelColor: #E0BFA0"></a-entity>
       </a-entity>
+
+      <a-entity laser-controls="hand: right" raycaster="objects: .clickable"></a-entity>
+      <a-entity laser-controls="hand: left" raycaster="objects: .clickable"></a-entity>
 
       <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
 
-      <a-entity id="bsc-unit" bsc-lesson2-controller position="0 0.4 -0.725" scale="0.441 0.63 0.42">
+      <a-entity id="bsc-unit" bsc-cleaning-controller position="0 0 -1.5">
         <!-- ขาตั้งโครงเหล็กสีขาว 4 ขา -->
         <a-box position="-1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
         <a-box position="1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
@@ -965,457 +887,6 @@
         </a-entity>
 
         <!-- กล่องถุงมือวางไว้หน้าสุดบนโต๊ะข้าง -->
-        <a-entity id="gloves-item" position="1.65 0.945 0.44">
-          <a-box class="clickable glove-clickable" finger-poke-collider position="0 0.012 0" width="0.14" height="0.024" depth="0.16" color="#4FC3F7"></a-box>
-          <a-box class="clickable glove-clickable" finger-poke-collider position="0.03 0.028 0.01" rotation="0 12 0" width="0.11" height="0.016" depth="0.13" color="#29B6F6"></a-box>
-        </a-entity>
-
-        <!-- ผนังด้านหลังและด้านข้าง -->
-        <a-box position="0 1.34 -0.38" width="2.54" height="0.92" depth="0.04" color="#B3E5FC"></a-box>
-        <a-box position="-1.25 1.34 0" width="0.04" height="0.92" depth="0.80" color="#81D4FA"></a-box>
-        <a-box position="1.25 1.34 0" width="0.04" height="0.92" depth="0.80" color="#81D4FA"></a-box>
-        <a-box position="-1.275 1.60 0" width="0.015" height="1.44" depth="0.80" color="#F5F7F8"></a-box>
-        <a-box position="1.275 1.60 0" width="0.015" height="1.44" depth="0.80" color="#F5F7F8"></a-box>
-
-        <!-- ขอบสีฟ้าด้านหน้าซ้าย-ขวา -->
-        <a-box position="-1.25 1.34 0.395" width="0.055" height="0.94" depth="0.04" color="#2196F3"></a-box>
-        <a-box position="1.25 1.34 0.395" width="0.055" height="0.94" depth="0.04" color="#2196F3"></a-box>
-
-        <!-- เต้ารับปลั๊กไฟ -->
-        <a-box position="-0.75 1.08 -0.355" width="0.18" height="0.10" depth="0.025" color="#263238"></a-box>
-        <a-box position="0.75 1.08 -0.355" width="0.18" height="0.10" depth="0.025" color="#263238"></a-box>
-
-        <!-- ส่วนหัวตู้ด้านบน + โลโก้ -->
-        <a-box position="0 2.26 0" width="2.54" height="0.62" depth="0.80" color="#F2F4F5"></a-box>
-        <a-box position="0 1.94 0.405" width="2.54" height="0.03" depth="0.02" color="#2196F3"></a-box>
-        <a-text value="thermo" position="-0.31 2.40 0.405" width="2.2" color="#D32F2F"></a-text>
-        <a-text value="scientific" position="0.01 2.40 0.405" width="2.2" color="#455A64"></a-text>
-        <a-text value="1300 SERIES A2" position="0.72 2.02 0.405" width="1.2" color="#1976D2"></a-text>
-
-        <!-- แผงควบคุมเอียงด้านหน้า -->
-        <a-entity position="0 1.83 0.44" rotation="10 0 0">
-          <a-box position="0 0 0" width="2.54" height="0.22" depth="0.12" color="#ECEFF1"></a-box>
-          <a-plane position="0.58 0 0.062" width="1.18" height="0.16" color="#1976D2"></a-plane>
-
-          <a-plane position="0.30 0 0.064" width="0.54" height="0.13" color="#102027"></a-plane>
-          <a-sphere id="ready-led" position="0.075 0.038 0.068" radius="0.014" color="#00E676"></a-sphere>
-          <a-text
-            id="bsc-status-text"
-            value="GUIDE MODE\nSTEP 1: GLOVES"
-            position="0.105 0 0.067"
-            width="0.36"
-            wrap-count="24"
-            line-height="44"
-            color="#80D8FF"
-          ></a-text>
-
-          <a-box id="btn-led" class="clickable" finger-poke-collider position="0.68 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#4CAF50"></a-box>
-          <a-text value="LED" position="0.648 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
-
-          <a-box id="btn-uv" class="clickable" finger-poke-collider position="0.80 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#ECEFF1"></a-box>
-          <a-text value="UV" position="0.775 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
-
-          <a-box id="btn-fan" class="clickable" finger-poke-collider position="0.92 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#03A9F4"></a-box>
-          <a-text value="FAN" position="0.888 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
-
-          <a-box id="btn-sash" class="clickable" finger-poke-collider position="1.04 0.022 0.068" width="0.09" height="0.052" depth="0.015" color="#FF9800"></a-box>
-          <a-text value="SASH" position="0.998 -0.042 0.066" width="0.7" color="#FFFFFF"></a-text>
-        </a-entity>
-
-        <!-- ไฟ LED และไฟ UV -->
-        <a-entity id="bsc-led-light" light="type: point; intensity: 0.35; distance: 4.0; color: #E1F5FE" position="0 1.72 0"></a-entity>
-        <a-entity id="bsc-uv-light" visible="false" light="type: point; intensity: 0; distance: 4.0; color: #E040FB" position="0 1.72 0"></a-entity>
-
-        <!-- กระจกบานหน้า -->
-        <a-entity id="bsc-sash-group">
-          <a-box
-            id="bsc-sash-glass"
-            position="0 1.48 0.37"
-            width="2.44"
-            height="0.64"
-            depth="0.015"
-            color="#B3E5FC"
-            material="opacity: 0.28; transparent: true;"
-          ></a-box>
-          <a-box id="sash-handle-l" position="-0.35 1.18 0.40" width="0.22" height="0.025" depth="0.04" color="#B0BEC5"></a-box>
-          <a-box id="sash-handle-r" position="0.35 1.18 0.40" width="0.22" height="0.025" depth="0.04" color="#B0BEC5"></a-box>
-        </a-entity>
-
-        <!-- ลูกศรจำลองทิศทางลม Downflow -->
-        <a-entity id="airflow-arrows" visible="true">
-          <a-cone position="-0.70 1.45 0" rotation="180 0 0" radius-bottom="0.04" height="0.12" color="#0288D1"
-                  animation="property: position; from: -0.70 1.68 0; to: -0.70 0.98 0; dur: 1500; loop: true"></a-cone>
-          <a-cone position="0 1.45 0" rotation="180 0 0" radius-bottom="0.04" height="0.12" color="#0288D1"
-                  animation="property: position; from: 0 1.68 0; to: 0 0.98 0; dur: 1500; loop: true; delay: 300"></a-cone>
-          <a-cone position="0.70 1.45 0" rotation="180 0 0" radius-bottom="0.04" height="0.12" color="#0288D1"
-                  animation="property: position; from: 0.70 1.68 0; to: 0.70 0.98 0; dur: 1500; loop: true; delay: 600"></a-cone>
-        </a-entity>
-
-        <!-- เอฟเฟกต์ละอองสเปรย์แอลกอฮอล์ -->
-        <a-entity id="spray-mist" visible="false" position="0.35 1.06 0.34">
-          <a-sphere position="0 0 0" radius="0.045" color="#B3E5FC" material="opacity: 0.55; transparent: true;"></a-sphere>
-          <a-sphere position="-0.16 -0.04 0.03" radius="0.035" color="#E1F5FE" material="opacity: 0.5; transparent: true;"></a-sphere>
-          <a-sphere position="-0.28 -0.07 -0.03" radius="0.04" color="#81D4FA" material="opacity: 0.45; transparent: true;"></a-sphere>
-        </a-entity>
-
-        <!-- ผ้าเช็ดทำความสะอาด วางบนโต๊ะข้าง -->
-        <a-box id="wipe-cloth" class="clickable" finger-poke-collider visible="true" position="1.86 0.945 0.14" width="0.18" height="0.025" depth="0.15" color="#FFF9C4"></a-box>
-
-        <!-- ขวดสเปรย์ วางบนโต๊ะข้าง -->
-        <a-entity id="spray-bottle" position="1.61 0.933 0.24">
-          <a-cylinder class="clickable spray-clickable" finger-poke-collider position="0 0.063 0" radius="0.05" height="0.126" color="#FFFFFF"></a-cylinder>
-          <a-cylinder class="clickable spray-clickable" finger-poke-collider position="0 0.140 0" radius="0.05" height="0.028" color="#FFFFFF"></a-cylinder>
-          <a-cylinder class="clickable spray-clickable" finger-poke-collider position="0 0.1624 0" radius="0.02" height="0.0168" color="#FFFFFF"></a-cylinder>
-
-          <a-cylinder class="clickable spray-clickable" finger-poke-collider position="0 0.178 0" radius="0.0195" height="0.016" color="#1565C0"></a-cylinder>
-          <a-box class="clickable spray-clickable" finger-poke-collider position="-0.012 0.194 0" width="0.056" height="0.018" depth="0.024" color="#1976D2"></a-box>
-          <a-cylinder class="clickable spray-clickable" finger-poke-collider position="-0.044 0.194 0" rotation="0 0 90" radius="0.008" height="0.012" color="#0D47A1"></a-cylinder>
-          <a-box class="clickable spray-clickable" finger-poke-collider position="-0.028 0.172 0" rotation="0 0 -15" width="0.009" height="0.028" depth="0.014" color="#1565C0"></a-box>
-        </a-entity>
-      </a-entity>
-    </a-scene>
-
-    <nav id="home-nav-bar" class="home-nav-bar" aria-label="นำทางกลับเมนูหลัก">
-      <a href="index.html" class="home-nav-btn">← กลับเมนูหลัก</a>
-    </nav>
-  </body>
-</html><!DOCTYPE html>
-<html lang="th">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Thermo 1300 Series A2 - Lesson 2: Cleaning & Disinfection</title>
-    <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-    <script>
-      AFRAME.registerComponent('bsc-cleaning-controller', {
-        init: function () {
-          const ledLight = document.querySelector('#bsc-led-light');
-          const uvLight = document.querySelector('#bsc-uv-light');
-          const sashGlass = document.querySelector('#bsc-sash-glass');
-          const sashHandleL = document.querySelector('#sash-handle-l');
-          const sashHandleR = document.querySelector('#sash-handle-r');
-          const airflowGroup = document.querySelector('#airflow-arrows');
-          const sprayMist = document.querySelector('#spray-mist');
-          const sprayBottle = document.querySelector('#spray-bottle');
-          const sprayClickables = document.querySelectorAll('.spray-clickable');
-          const wipeCloth = document.querySelector('#wipe-cloth');
-          const glovesItem = document.querySelector('#gloves-item');
-          const glovesClickables = document.querySelectorAll('.glove-clickable');
-          const workSurface = document.querySelector('#work-surface');
-          const statusText = document.querySelector('#bsc-status-text');
-          const readyLed = document.querySelector('#ready-led');
-
-          const btnLed = document.querySelector('#btn-led');
-          const btnUv = document.querySelector('#btn-uv');
-          const btnFan = document.querySelector('#btn-fan');
-          const btnSash = document.querySelector('#btn-sash');
-
-          const glovesRestPos = '1.65 0.945 0.44';
-          const wipeRestPos = '1.86 0.945 0.14';
-
-          let ledOn = true;
-          let uvOn = false;
-          let fanOn = true;
-          let sashOpen = true;
-          let gloved = false;
-          let sprayed = false;
-          let cleaned = false;
-          let sprayTimers = [];
-
-          function clearSprayTimers() {
-            sprayTimers.forEach(function (id) {
-              clearTimeout(id);
-            });
-            sprayTimers = [];
-          }
-
-          function playSingleSprayBurst() {
-            if (sprayBottle) {
-              sprayBottle.removeAttribute('animation__tilt');
-              sprayBottle.setAttribute(
-                'animation__tilt',
-                'property: rotation; from: 0 0 0; to: 0 0 16; dur: 200; dir: alternate; loop: 1; easing: easeInOutQuad'
-              );
-            }
-
-            if (sprayMist) {
-              sprayMist.setAttribute('visible', true);
-              sprayMist.removeAttribute('animation__mist');
-              sprayMist.setAttribute(
-                'animation__mist',
-                'property: scale; from: 0.25 0.25 0.25; to: 1.55 1.15 1.55; dur: 420; easing: easeOutQuad'
-              );
-              const hideTimer = setTimeout(function () {
-                sprayMist.setAttribute('visible', false);
-              }, 430);
-              sprayTimers.push(hideTimer);
-            }
-          }
-
-          function updateStatus(msg, colorOverride) {
-            if (readyLed) {
-              if (fanOn && sashOpen) {
-                readyLed.setAttribute('color', '#00E676');
-              } else if (fanOn || sashOpen) {
-                readyLed.setAttribute('color', '#F44336');
-              } else {
-                readyLed.setAttribute('color', '#546E7A');
-              }
-            }
-
-            if (!statusText) return;
-
-            if (msg) {
-              statusText.setAttribute('value', msg);
-              statusText.setAttribute('color', colorOverride || '#FFEB3B');
-              return;
-            }
-
-            const gloveState = gloved ? 'ON' : 'OFF';
-            const cleanState = cleaned ? 'CLEANED' : sprayed ? 'SPRAYED' : 'RAW';
-            statusText.setAttribute(
-              'value',
-              `GLOVES: ${gloveState}\nWORKTOP: ${cleanState}\nSTATUS: READY`
-            );
-            statusText.setAttribute('color', cleaned ? '#69F0AE' : '#80D8FF');
-          }
-
-          function putOnGloves() {
-            if (gloved) {
-              updateStatus('GLOVES ALREADY ON\nClick SPRAY bottle\nto disinfect', '#80D8FF');
-              return;
-            }
-            gloved = true;
-            if (glovesItem) {
-              glovesItem.removeAttribute('animation__don');
-              glovesItem.setAttribute(
-                'animation__don',
-                `property: position; from: ${glovesRestPos}; to: 1.65 1.02 0.44; dur: 350; dir: alternate; loop: 1; easing: easeInOutQuad`
-              );
-              setTimeout(function () {
-                glovesItem.setAttribute('position', glovesRestPos);
-              }, 720);
-            }
-            updateStatus('GLOVES ON!\nClick SPRAY bottle\nto spray 70% EtOH', '#69F0AE');
-          }
-
-          function triggerSpray() {
-            if (!fanOn || !sashOpen) {
-              updateStatus('WARNING:\nFAN ON & SASH\nOPEN first!', '#FFEB3B');
-              return;
-            }
-            if (!gloved) {
-              updateStatus('WARNING:\nPut on GLOVES\nfirst!', '#FFEB3B');
-              return;
-            }
-            sprayed = true;
-            clearSprayTimers();
-
-            const burstCount = 3;
-            const intervalMs = 500;
-
-            for (let i = 0; i < burstCount; i++) {
-              const timerId = setTimeout(function () {
-                playSingleSprayBurst();
-              }, i * intervalMs);
-              sprayTimers.push(timerId);
-            }
-
-            const doneTimer = setTimeout(function () {
-              if (sprayBottle) sprayBottle.setAttribute('rotation', '0 0 0');
-              if (sprayMist) sprayMist.setAttribute('visible', false);
-              updateStatus('SPRAYED 70%\nClick CLOTH\nto wipe surface', '#81D4FA');
-            }, burstCount * intervalMs);
-            sprayTimers.push(doneTimer);
-
-            updateStatus('SPRAYING 70%...\n(0.5s interval)', '#81D4FA');
-          }
-
-          function triggerWipe() {
-            if (!fanOn || !sashOpen) {
-              updateStatus('WARNING:\nFAN ON & SASH\nOPEN first!', '#FFEB3B');
-              return;
-            }
-            if (!gloved) {
-              updateStatus('WARNING:\nPut on GLOVES\nfirst!', '#FFEB3B');
-              return;
-            }
-            if (!sprayed) {
-              updateStatus('NOTE:\nClick SPRAY bottle\nbefore wiping!', '#FFEB3B');
-              return;
-            }
-            if (wipeCloth) {
-              wipeCloth.removeAttribute('animation__wipe');
-              wipeCloth.setAttribute(
-                'animation__wipe',
-                `property: position; from: ${wipeRestPos}; to: -0.85 0.90 -0.10; dur: 2400; dir: alternate; loop: 1; easing: easeInOutSine`
-              );
-              setTimeout(function () {
-                wipeCloth.setAttribute('position', wipeRestPos);
-              }, 4850);
-            }
-            cleaned = true;
-            if (workSurface) {
-              workSurface.setAttribute('color', '#607D8B');
-            }
-            updateStatus('CLEANED!\nReady for cell\nculture work', '#69F0AE');
-          }
-
-          if (btnLed) {
-            btnLed.addEventListener('click', function () {
-              ledOn = !ledOn;
-              if (ledLight) ledLight.setAttribute('light', 'intensity', ledOn ? 0.35 : 0);
-              btnLed.setAttribute('color', ledOn ? '#4CAF50' : '#ECEFF1');
-              updateStatus();
-            });
-          }
-
-          if (btnUv) {
-            btnUv.addEventListener('click', function () {
-              if (sashOpen && !uvOn) {
-                updateStatus('WARNING:\nClose SASH\nbefore UV!', '#FFEB3B');
-                return;
-              }
-              uvOn = !uvOn;
-              if (uvLight) {
-                uvLight.setAttribute('visible', uvOn);
-                uvLight.setAttribute('light', 'intensity', uvOn ? 0.8 : 0);
-              }
-              btnUv.setAttribute('color', uvOn ? '#9C27B0' : '#ECEFF1');
-              updateStatus();
-            });
-          }
-
-          if (btnFan) {
-            btnFan.addEventListener('click', function () {
-              if (fanOn && sashOpen) {
-                updateStatus('WARNING:\nClose SASH\nbefore FAN OFF!', '#FFEB3B');
-                return;
-              }
-              fanOn = !fanOn;
-              if (airflowGroup) airflowGroup.setAttribute('visible', fanOn);
-              btnFan.setAttribute('color', fanOn ? '#03A9F4' : '#ECEFF1');
-              updateStatus();
-            });
-          }
-
-          if (btnSash) {
-            btnSash.addEventListener('click', function () {
-              if (!sashOpen && !fanOn) {
-                updateStatus('WARNING:\nTurn ON FAN\nbefore SASH!', '#FFEB3B');
-                return;
-              }
-
-              sashOpen = !sashOpen;
-              if (sashOpen) {
-                if (uvOn) {
-                  uvOn = false;
-                  if (uvLight) {
-                    uvLight.setAttribute('visible', false);
-                    uvLight.setAttribute('light', 'intensity', 0);
-                  }
-                  if (btnUv) btnUv.setAttribute('color', '#ECEFF1');
-                }
-                if (sashGlass) {
-                  sashGlass.setAttribute('animation__pos', 'property: position; to: 0 1.48 0.37; dur: 600; easing: easeInOutQuad');
-                  sashGlass.setAttribute('animation__h', 'property: height; to: 0.64; dur: 600; easing: easeInOutQuad');
-                }
-                if (sashHandleL) {
-                  sashHandleL.setAttribute('animation__hpl', 'property: position; to: -0.35 1.18 0.40; dur: 600; easing: easeInOutQuad');
-                }
-                if (sashHandleR) {
-                  sashHandleR.setAttribute('animation__hpr', 'property: position; to: 0.35 1.18 0.40; dur: 600; easing: easeInOutQuad');
-                }
-                btnSash.setAttribute('color', '#FF9800');
-              } else {
-                if (sashGlass) {
-                  sashGlass.setAttribute('animation__pos', 'property: position; to: 0 1.34 0.37; dur: 600; easing: easeInOutQuad');
-                  sashGlass.setAttribute('animation__h', 'property: height; to: 0.92; dur: 600; easing: easeInOutQuad');
-                }
-                if (sashHandleL) {
-                  sashHandleL.setAttribute('animation__hpl', 'property: position; to: -0.35 0.91 0.40; dur: 600; easing: easeInOutQuad');
-                }
-                if (sashHandleR) {
-                  sashHandleR.setAttribute('animation__hpr', 'property: position; to: 0.35 0.91 0.40; dur: 600; easing: easeInOutQuad');
-                }
-                btnSash.setAttribute('color', '#ECEFF1');
-              }
-              updateStatus();
-            });
-          }
-
-          glovesClickables.forEach(function (el) {
-            el.addEventListener('click', function (evt) {
-              evt.stopPropagation();
-              putOnGloves();
-            });
-          });
-
-          sprayClickables.forEach(function (el) {
-            el.addEventListener('click', function (evt) {
-              evt.stopPropagation();
-              triggerSpray();
-            });
-          });
-
-          if (wipeCloth) {
-            wipeCloth.addEventListener('click', function (evt) {
-              evt.stopPropagation();
-              triggerWipe();
-            });
-          }
-
-          updateStatus();
-        }
-      });
-    </script>
-  </head>
-  <body>
-    <a-scene cursor="rayOrigin: mouse" raycaster="objects: .clickable">
-      <a-sky color="#E8EEF2"></a-sky>
-
-      <a-light type="ambient" intensity="0.35" color="#FFFFFF"></a-light>
-      <a-light type="directional" position="2 4 3" intensity="0.35"></a-light>
-
-      <a-entity id="rig" position="0.25 0 0.95">
-        <a-camera position="0 1.55 0"></a-camera>
-      </a-entity>
-
-      <a-entity laser-controls="hand: right" raycaster="objects: .clickable"></a-entity>
-      <a-entity laser-controls="hand: left" raycaster="objects: .clickable"></a-entity>
-
-      <a-plane position="0 0 -1.5" rotation="-90 0 0" width="14" height="14" color="#CFD8DC"></a-plane>
-
-      <a-entity id="bsc-unit" bsc-cleaning-controller position="0 0 -1.5">
-        <!-- ขาตั้งโครงเหล็กสีขาว 4 ขา -->
-        <a-box position="-1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
-        <a-box position="1.20 0.41 0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
-        <a-box position="-1.20 0.41 -0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
-        <a-box position="1.20 0.41 -0.33" width="0.055" height="0.82" depth="0.055" color="#ECEFF1"></a-box>
-        <a-box position="-1.20 0.32 0" width="0.045" height="0.05" depth="0.66" color="#ECEFF1"></a-box>
-        <a-box position="1.20 0.32 0" width="0.045" height="0.05" depth="0.66" color="#ECEFF1"></a-box>
-        <a-box position="-1.20 0.72 0" width="0.045" height="0.05" depth="0.66" color="#ECEFF1"></a-box>
-        <a-box position="1.20 0.72 0" width="0.045" height="0.05" depth="0.66" color="#ECEFF1"></a-box>
-        <a-box position="0 0.32 -0.33" width="2.40" height="0.06" depth="0.045" color="#E0E5E8"></a-box>
-
-        <!-- พื้นโต๊ะทำงานสเตนเลส -->
-        <a-box id="work-surface" position="0 0.85 0" width="2.54" height="0.06" depth="0.80" color="#546E7A" material="metalness: 0.35; roughness: 0.45;"></a-box>
-        <a-box position="0 0.882 0.33" width="2.42" height="0.01" depth="0.08" color="#37474F"></a-box>
-        <a-box position="0 0.882 -0.32" width="2.42" height="0.01" depth="0.06" color="#37474F"></a-box>
-
-        <!-- โต๊ะข้าง BSC ด้านขวา (เลื่อนมาข้างหน้าอีก ~30% ที่ z = 0.24) -->
-        <a-entity id="side-table" position="1.72 0 0.24">
-          <a-box position="0 0.918 0" width="0.72" height="0.03" depth="0.74" color="#ECEFF1" material="roughness: 0.4;"></a-box>
-          <a-box position="-0.32 0.45 0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
-          <a-box position="0.32 0.45 0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
-          <a-box position="-0.32 0.45 -0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
-          <a-box position="0.32 0.45 -0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
-          <a-box position="-0.32 0.30 0" width="0.035" height="0.035" depth="0.66" color="#CFD8DC"></a-box>
-          <a-box position="0.32 0.30 0" width="0.035" height="0.035" depth="0.66" color="#CFD8DC"></a-box>
-          <a-box position="0 0.30 -0.33" width="0.64" height="0.04" depth="0.035" color="#CFD8DC"></a-box>
-        </a-entity>
-
-        <!-- กล่องถุงมือวางไว้หน้าสุดบนโต๊ะข้าง (z = 0.44) -->
         <a-entity id="gloves-item" position="1.65 0.945 0.44">
           <a-box class="clickable glove-clickable" position="0 0.012 0" width="0.14" height="0.024" depth="0.16" color="#4FC3F7"></a-box>
           <a-box class="clickable glove-clickable" position="0.03 0.028 0.01" rotation="0 12 0" width="0.11" height="0.016" depth="0.13" color="#29B6F6"></a-box>
@@ -1452,11 +923,11 @@
           <a-sphere id="ready-led" position="0.075 0.038 0.068" radius="0.014" color="#00E676"></a-sphere>
           <a-text
             id="bsc-status-text"
-            value="GLOVES: OFF\nWORKTOP: RAW\nSTATUS: READY"
+            value="GUIDE MODE\n1. GLOVES"
             position="0.105 0 0.067"
-            width="0.46"
+            width="0.36"
             wrap-count="24"
-            line-height="52"
+            line-height="44"
             color="#80D8FF"
           ></a-text>
 
@@ -1502,7 +973,7 @@
                   animation="property: position; from: 0.70 1.68 0; to: 0.70 0.98 0; dur: 1500; loop: true; delay: 600"></a-cone>
         </a-entity>
 
-        <!-- เอฟเฟกต์ละอองสเปรย์แอลกอฮอล์ บริเวณใกล้ช่องเปิดของ sash ด้านหน้าตู้ -->
+        <!-- เอฟเฟกต์ละอองสเปรย์แอลกอฮอล์ -->
         <a-entity id="spray-mist" visible="false" position="0.35 1.06 0.34">
           <a-sphere position="0 0 0" radius="0.045" color="#B3E5FC" material="opacity: 0.55; transparent: true;"></a-sphere>
           <a-sphere position="-0.16 -0.04 0.03" radius="0.035" color="#E1F5FE" material="opacity: 0.5; transparent: true;"></a-sphere>
@@ -1525,5 +996,9 @@
         </a-entity>
       </a-entity>
     </a-scene>
+
+    <nav id="home-nav-bar" class="home-nav-bar" aria-label="นำทางกลับเมนูหลัก">
+      <a href="index.html" class="home-nav-btn">← กลับเมนูหลัก</a>
+    </nav>
   </body>
 </html>
