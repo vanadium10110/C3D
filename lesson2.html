@@ -401,6 +401,119 @@
         }
       });
 
+      AFRAME.registerComponent('glove-box-texture', {
+        schema: {
+          sizeLabel: { type: 'string', default: 'M' },
+          sizeColor: { type: 'string', default: '#8BC34A' }
+        },
+        init: function () {
+          const makeFaceTex = (mode) => {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+
+            if (mode === 'front') {
+              ctx.fillStyle = '#6495ED';
+              ctx.fillRect(0, 0, 512, 256);
+
+              ctx.fillStyle = '#F5F7FA';
+              ctx.fillRect(0, 0, 512, 68);
+
+              ctx.fillStyle = '#283593';
+              ctx.fillRect(18, 16, 46, 26);
+              ctx.fillStyle = '#FFFFFF';
+              ctx.font = 'bold 16px sans-serif';
+              ctx.fillText('HIC', 25, 35);
+              ctx.fillStyle = '#1A237E';
+              ctx.font = 'bold 18px sans-serif';
+              ctx.fillText('KLINION', 392, 36);
+              ctx.font = '10px sans-serif';
+              ctx.fillText('PROTECTION', 396, 50);
+
+              ctx.save();
+              ctx.beginPath();
+              ctx.ellipse(256, 128, 112, 56, 0, 0, Math.PI * 2);
+              ctx.clip();
+              ctx.fillStyle = '#0D1B2A';
+              ctx.fillRect(120, 50, 272, 160);
+              ctx.fillStyle = '#1E40AF';
+              for (let i = 0; i < 9; i++) {
+                ctx.beginPath();
+                ctx.ellipse(175 + i * 21, 136 + (i % 2) * 10, 26, 18, (i - 4) * 0.25, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.strokeStyle = '#60A5FA';
+              ctx.lineWidth = 2;
+              ctx.stroke();
+              ctx.restore();
+
+              ctx.strokeStyle = '#E3F2FD';
+              ctx.lineWidth = 4;
+              ctx.beginPath();
+              ctx.ellipse(256, 128, 112, 56, 0, 0, Math.PI * 2);
+              ctx.stroke();
+
+              ctx.fillStyle = '#311B92';
+              ctx.fillRect(0, 212, 512, 16);
+              ctx.fillStyle = '#1A237E';
+              ctx.fillRect(0, 228, 512, 28);
+
+              ctx.fillStyle = '#FFFFFF';
+              ctx.font = 'bold 15px sans-serif';
+              ctx.fillText('Soft Nitrile Examination Gloves', 148, 204);
+
+              ctx.fillStyle = this.data.sizeColor;
+              ctx.fillRect(436, 162, 64, 78);
+              ctx.fillStyle = '#FFFFFF';
+              ctx.font = 'bold 34px sans-serif';
+              ctx.fillText(this.data.sizeLabel, 453, 206);
+              ctx.font = '9px sans-serif';
+              ctx.fillText('NITRILE', 447, 226);
+            } else {
+              ctx.fillStyle = '#5C85D6';
+              ctx.fillRect(0, 0, 512, 256);
+              ctx.fillStyle = '#311B92';
+              ctx.fillRect(0, 208, 512, 20);
+              ctx.fillStyle = '#FFFFFF';
+              ctx.beginPath();
+              ctx.arc(96, 112, 46, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#5C85D6';
+              ctx.font = 'bold 14px sans-serif';
+              ctx.fillText('REF 102', 20, 242);
+            }
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+          };
+
+          const applyTex = () => {
+            const mesh = this.el.getObject3D('mesh');
+            if (!mesh) return;
+            const sideTex = makeFaceTex('side');
+            const frontTex = makeFaceTex('front');
+            mesh.material = [
+              new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.55 }),
+              new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.55 }),
+              new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.55 }),
+              new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.55 }),
+              new THREE.MeshStandardMaterial({ map: frontTex, roughness: 0.5 }),
+              new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.55 })
+            ];
+            mesh.material.forEach((m) => (m.needsUpdate = true));
+          };
+
+          if (this.el.getObject3D('mesh')) {
+            applyTex();
+          } else {
+            this.el.addEventListener('model-loaded', applyTex, { once: true });
+            this.el.addEventListener('object3dset', applyTex, { once: true });
+          }
+        }
+      });
+
       AFRAME.registerComponent('bsc-cleaning-controller', {
         init: function () {
           const ledLight = document.querySelector('#bsc-led-light');
@@ -924,9 +1037,16 @@
           <a-box position="0.32 0.45 -0.33" width="0.04" height="0.90" depth="0.04" color="#CFD8DC"></a-box>
         </a-entity>
 
-        <a-entity id="gloves-item" position="1.00 0.945 0.65">
-          <a-box class="clickable glove-clickable" finger-poke-collider position="0 0.012 0" width="0.14" height="0.024" depth="0.16" color="#4FC3F7"></a-box>
-          <a-box class="clickable glove-clickable" finger-poke-collider position="0.03 0.028 0.01" rotation="0 12 0" width="0.11" height="0.016" depth="0.13" color="#29B6F6"></a-box>
+        <a-entity id="gloves-item" position="1.00 0.945 0.65" rotation="0 -28 0">
+          <a-box
+            class="clickable glove-clickable"
+            finger-poke-collider
+            glove-box-texture="sizeLabel: M; sizeColor: #8BC34A"
+            position="0 0.062 0"
+            width="0.24"
+            height="0.124"
+            depth="0.12"
+          ></a-box>
         </a-entity>
 
         <a-box position="0 1.34 -0.38" width="2.54" height="0.92" depth="0.04" color="#B3E5FC"></a-box>
